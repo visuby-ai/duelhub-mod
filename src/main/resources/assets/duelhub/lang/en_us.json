@@ -238,5 +238,21 @@
   "duelhub.room.createdPrivate": "Private room created, code %s: tell it to your friend",
   "duelhub.room.notFound": "That room is gone (or the code is wrong)",
   "duelhub.room.own": "That's your own room",
-  "duelhub.room.joined": "%s joined your room: duel!"
+  "duelhub.room.joined": "%s joined your room: duel!",
+  "duelhub.table.title": "Duel table",
+  "duelhub.table.free": "Nobody is here yet: sit down and open a room",
+  "duelhub.table.waiting": "%s is waiting for an opponent",
+  "duelhub.table.sit": "Sit down (open room)",
+  "duelhub.table.sitPrivate": "Sit down (private, code)",
+  "duelhub.table.join": "Sit opposite and duel",
+  "duelhub.table.needCode": "This room is private: type its code",
+  "duelhub.table.created": "You sat down: waiting for an opponent at this table",
+  "duelhub.table.busy": "Someone is already playing at this table",
+  "duelhub.table.gone": "Stand next to the table to sit down",
+  "duelhub.table.broken": "That duel table is gone",
+  "duelhub.table.elsewhere": "That table is in another dimension: go there first",
+  "duelhub.table.view2d": "Flat",
+  "duelhub.table.view3d": "Table",
+  "duelhub.room.atTable": "at a table",
+  "duelhub.table.none": "No duel table nearby"
 }

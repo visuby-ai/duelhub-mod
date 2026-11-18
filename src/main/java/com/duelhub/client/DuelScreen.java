@@ -119,6 +119,23 @@ public class DuelScreen extends Screen {
     }
 
     private int zx(int col) { return boardX + col * colW; }
+
+    // ---------------------------------------------------------------- the table in the world
+
+    /** Show the duel on the table in the world (when it is played at one); false: the flat board. */
+    private static boolean tableView = true;
+    private boolean hidGui, hidGuiBefore;
+    /** The table this duel is played at, when you are one of its players and table view is on. */
+    private com.duelhub.block.TableLayout table() {
+        return tableView && session instanceof RemoteSession rs && !rs.watch && rs.table != null ? rs.table : null;
+    }
+    private int tableSide() { return ((RemoteSession) session).tableSide; }
+    /** Where a board cell is on screen: {x, y, w, h} (null: not visible). */
+    private int[] cell(int col, int row) {
+        var t = table();
+        if (t == null) return new int[]{zx(col), rowY(row), cw, ch};
+        return TableProjector.box(t.cellCorners(tableSide(), col, row));
+    }
     private int rowY(int row) { return boardTop + row * rowH; } // 0 opp S/T, 1 opp M, 2 middle, 3 my M, 4 my S/T
 
     // ---------------------------------------------------------------- frame
@@ -141,6 +158,12 @@ public class DuelScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
+        boolean t = table() != null;
+        if (t != hidGui) { // the hotbar and crosshair would sit on the table
+            if (t) { hidGuiBefore = minecraft.options.hideGui; minecraft.options.hideGui = true; } else minecraft.options.hideGui = hidGuiBefore;
+            hidGui = t;
+        }
+        if (t) return; // the world (and the table) shows through
         g.fill(0, 0, width, height, 0xFF0A0F18); // a plain backdrop: no world blur behind the table (cheaper)
     }
 
@@ -185,17 +208,17 @@ public class DuelScreen extends Screen {
         int mRow = me ? 3 : 1, sRow = me ? 4 : 0;
         for (int z = 0; z < 5; z++) {
             int col = me ? 1 + z : 5 - z;
-            zoneCard(g, s, p.monsters()[z], zx(col), rowY(mRow), seat, Ocg.MZONE, z);
-            zoneCard(g, s, p.spells()[z], zx(col), rowY(sRow), seat, Ocg.SZONE, z);
+            zoneCard(g, s, p.monsters()[z], col, mRow, seat, Ocg.MZONE, z);
+            zoneCard(g, s, p.spells()[z], col, sRow, seat, Ocg.SZONE, z);
         }
         // field spell (S/T zone 5), GY, banished, extra, deck
         int fieldCol = me ? 0 : 6, gyCol = me ? 6 : 0, pileCol2 = me ? 7 : -1;
-        zoneCard(g, s, p.spells()[5], zx(fieldCol), rowY(mRow), seat, Ocg.SZONE, 5);
-        pile(g, p.grave(), zx(gyCol), rowY(mRow), "GY", seat, Ocg.GRAVE, false);
-        pile(g, p.banished(), me ? zx(7) : zx(-1), rowY(mRow), "BAN", seat, Ocg.REMOVED, false);
+        zoneCard(g, s, p.spells()[5], fieldCol, mRow, seat, Ocg.SZONE, 5);
+        pile(g, p.grave(), gyCol, mRow, "GY", seat, Ocg.GRAVE, false);
+        pile(g, p.banished(), me ? 7 : -1, mRow, "BAN", seat, Ocg.REMOVED, false);
         int extraCol = me ? 0 : 6, deckCol = me ? 6 : 0;
-        pileCount(g, zx(extraCol), rowY(sRow), p.extraCount(), "EX", me ? p.extra() : null);
-        pileCount(g, zx(deckCol), rowY(sRow), p.deckCount(), "DECK", null);
+        pileCount(g, extraCol, sRow, p.extraCount(), "EX", me ? p.extra() : null);
+        pileCount(g, deckCol, sRow, p.deckCount(), "DECK", null);
         if (pileCol2 < 0) {} // opponent piles drawn on their side's columns above
     }
 
@@ -204,8 +227,8 @@ public class DuelScreen extends Screen {
         // Extra Monster Zones: zone 5 is its controller's left (so the opponent's 5 is on our right)
         DuelSession.CardView l = s.players()[0].monsters()[5] != null ? s.players()[0].monsters()[5] : s.players()[1].monsters()[6];
         DuelSession.CardView r = s.players()[0].monsters()[6] != null ? s.players()[0].monsters()[6] : s.players()[1].monsters()[5];
-        zoneCard(g, s, l, zx(2), y, l != null ? l.seat() : 0, Ocg.MZONE, l != null && l.seat() == 1 ? 6 : 5);
-        zoneCard(g, s, r, zx(4), y, r != null ? r.seat() : 0, Ocg.MZONE, r != null && r.seat() == 1 ? 5 : 6);
+        zoneCard(g, s, l, 2, 2, l != null ? l.seat() : 0, Ocg.MZONE, l != null && l.seat() == 1 ? 6 : 5);
+        zoneCard(g, s, r, 4, 2, r != null ? r.seat() : 0, Ocg.MZONE, r != null && r.seat() == 1 ? 5 : 6);
         // chain
         int cy = y + 2;
         for (int i = 0; i < s.chain().size() && i < 4; i++) {
@@ -218,16 +241,20 @@ public class DuelScreen extends Screen {
         g.drawString(font, "T" + s.turn() + " " + ph + (s.turnPlayer() == 0 ? " ▸" : " ◂"), zx(0), y + ch / 2 - 4, s.turnPlayer() == 0 ? GOLD : MUTED, false);
     }
 
-    private void zoneCard(GuiGraphics g, DuelSession.Snapshot s, DuelSession.CardView c, int x, int y, int seat, int loc, int seq) {
+    private void zoneCard(GuiGraphics g, DuelSession.Snapshot s, DuelSession.CardView c, int col, int row, int seat, int loc, int seq) {
+        int[] r = cell(col, row);
+        if (r == null) return;
+        int x = r[0], y = r[1], cw = r[2], ch = r[3];
+        boolean flat = table() == null; // on the table the cards themselves are drawn in the world
         boolean free = placeFree(s, seat, loc, seq);
-        g.fill(x, y, x + cw, y + ch, free ? 0x5536A060 : ZONE);
+        if (flat || free) g.fill(x, y, x + cw, y + ch, free ? 0x5536A060 : ZONE);
         if (free) {
             outline(g, x, y, cw, ch, isPlacePicked(seat, loc, seq) ? PICK : GLOW);
             hits.add(new Hit(x, y, cw, ch, () -> pickPlace(s, seat, loc, seq), null));
         }
         if (c == null) return;
         boolean rotate = loc == Ocg.MZONE && c.defense();
-        drawCard(g, c, x, y, cw, ch, rotate);
+        if (flat) drawCard(g, c, x, y, cw, ch, rotate);
         if (actionsFor(s, c).size() > 0) outline(g, x, y, cw, ch, GLOW);
         if (loc == Ocg.MZONE && !c.faceDown() && c.code() != 0 && db.get(c.code()) != null && db.get(c.code()).isMonster()) {
             String stat = c.link() > 0 ? c.atk() + " L" + c.link() : c.atk() + "/" + c.def();
@@ -238,27 +265,35 @@ public class DuelScreen extends Screen {
         if (!free) hits.add(new Hit(x, y, cw, ch, () -> openMenu(s, c), c));
     }
 
-    private void pile(GuiGraphics g, List<DuelSession.CardView> cards, int x, int y, String label, int seat, int loc, boolean hidden) {
-        if (x < 0) return;
-        g.fill(x, y, x + cw, y + ch, ZONE);
+    private void pile(GuiGraphics g, List<DuelSession.CardView> cards, int col, int row, String label, int seat, int loc, boolean hidden) {
+        int[] r = cell(col, row);
+        if (r == null || r[0] < 0) return;
+        int x = r[0], y = r[1], cw = r[2], ch = r[3];
+        boolean flat = table() == null;
+        if (flat) g.fill(x, y, x + cw, y + ch, ZONE);
         if (!cards.isEmpty()) {
             DuelSession.CardView top = cards.get(cards.size() - 1);
-            drawCard(g, top, x, y, cw, ch, false);
+            if (flat) drawCard(g, top, x, y, cw, ch, false);
             hits.add(new Hit(x, y, cw, ch, () -> {}, top));
-        } else g.drawCenteredString(font, label, x + cw / 2, y + ch / 2 - 4, MUTED);
-        badge(g, x, y, cards.size());
+        } else if (flat) g.drawCenteredString(font, label, x + cw / 2, y + ch / 2 - 4, MUTED);
+        if (flat || !cards.isEmpty()) badge(g, x, y, cw, ch, cards.size());
     }
 
-    private void pileCount(GuiGraphics g, int x, int y, int count, String label, List<DuelSession.CardView> list) {
-        if (x < 0) return;
-        g.fill(x, y, x + cw, y + ch, ZONE);
-        if (count > 0) g.blit(CardImages.BACK, x, y, cw, ch, 0, 0, 168, 246, 168, 246);
-        else g.drawCenteredString(font, label, x + cw / 2, y + ch / 2 - 4, MUTED);
-        badge(g, x, y, count);
+    private void pileCount(GuiGraphics g, int col, int row, int count, String label, List<DuelSession.CardView> list) {
+        int[] r = cell(col, row);
+        if (r == null || r[0] < 0) return;
+        int x = r[0], y = r[1], cw = r[2], ch = r[3];
+        boolean flat = table() == null;
+        if (flat) {
+            g.fill(x, y, x + cw, y + ch, ZONE);
+            if (count > 0) g.blit(CardImages.BACK, x, y, cw, ch, 0, 0, 168, 246, 168, 246);
+            else g.drawCenteredString(font, label, x + cw / 2, y + ch / 2 - 4, MUTED);
+        }
+        if (flat || count > 0) badge(g, x, y, cw, ch, count);
         if (list != null && !list.isEmpty()) hits.add(new Hit(x, y, cw, ch, () -> {}, list.get(0)));
     }
 
-    private void badge(GuiGraphics g, int x, int y, int n) {
+    private void badge(GuiGraphics g, int x, int y, int cw, int ch, int n) {
         String t = Integer.toString(n);
         int w = font.width(t) + 4;
         g.fill(x + cw - w, y + ch - 9, x + cw, y + ch, 0xE0101826);
@@ -280,7 +315,7 @@ public class DuelScreen extends Screen {
         }
         int sw = cw * 6 / 10, sh = ch * 6 / 10, ostep = Math.min(sw + 2, 220 / Math.max(1, theirs.size()));
         int ox = boardX + (colW * 8 - (ostep * Math.max(0, theirs.size() - 1) + sw)) / 2;
-        for (int i = 0; i < theirs.size(); i++) g.blit(CardImages.BACK, ox + i * ostep, 2, sw, sh, 0, 0, 168, 246, 168, 246);
+        if (table() == null) for (int i = 0; i < theirs.size(); i++) g.blit(CardImages.BACK, ox + i * ostep, 2, sw, sh, 0, 0, 168, 246, 168, 246);
     }
 
     private void drawLp(GuiGraphics g, DuelSession.Snapshot s) {
@@ -510,7 +545,7 @@ public class DuelScreen extends Screen {
     }
 
     private void banner(GuiGraphics g, String text, boolean withAuto) {
-        int w = font.width(text) + 16, x = boardX + (colW * 8 - w) / 2, y = 2;
+        int w = font.width(text) + 16, x = boardX + (colW * 8 - w) / 2, y = table() != null ? 22 : 2;
         g.fill(x, y, x + w, y + 14, PANEL);
         g.drawString(font, text, x + 8, y + 3, GOLD, false);
         if (withAuto) autoButton(g, x + w + 4, y - 1, 60);
@@ -620,6 +655,8 @@ public class DuelScreen extends Screen {
             else if (online && snap != null && snap.winner() < 0) session.concede();
             minecraft.setScreen(isReplayScreen() ? new HistoryScreen() : new DuelMenuScreen());
         });
+        if (session instanceof RemoteSession rt && !rt.watch && rt.table != null)
+            button(g, width - 224, 4, 52, 14, Component.translatable(tableView ? "duelhub.table.view2d" : "duelhub.table.view3d").getString(), () -> tableView = !tableView);
         if (watcher) {
             button(g, width - 224, 4, 52, 14, "⇅", ((RemoteSession) session)::watchSide);
             g.drawString(font, Component.translatable("duelhub.net.watching"), boardX, 2, GOLD, false);
@@ -640,7 +677,7 @@ public class DuelScreen extends Screen {
 
     private void drawPreview(GuiGraphics g, int mx, int my) {
         for (int i = hits.size() - 1; i >= 0; i--) { Hit h = hits.get(i); if (h.card() != null && h.in(mx, my) && h.card().code() != 0) { showPreview(h.card().code()); break; } }
-        g.fill(0, 0, previewW + 6, height, 0xF00C1424);
+        g.fill(0, 0, previewW + 6, height, table() != null ? 0xC00C1424 : 0xF00C1424);
         if (previewCode <= 0) { g.drawWordWrap(font, Component.translatable("duelhub.ui.hover"), 6, 8, previewW - 6, MUTED); return; }
         int iw = previewW - 8, ih = iw * 86 / 59;
         ResourceLocation big = images.get(previewCode, CardImages.Size.BIG);
@@ -680,5 +717,8 @@ public class DuelScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 
     @Override
-    public void removed() { if (!online) session.close(); }
+    public void removed() {
+        if (hidGui) { minecraft.options.hideGui = hidGuiBefore; hidGui = false; }
+        if (!online) session.close();
+    }
 }

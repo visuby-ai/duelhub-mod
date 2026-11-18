@@ -23,6 +23,16 @@ neoForge {
             gameDirectory = project.file('run')
             // ./gradlew runClient -PquickPlay="New World": straight into a test world
             if (project.hasProperty('quickPlay')) programArguments.addAll('--quickPlaySingleplayer', project.property('quickPlay').toString())
+            if (project.hasProperty('win')) jvmArguments.add('-Dduelhub.window=' + project.property('win'))
+            if (project.hasProperty('lan')) jvmArguments.add('-Dduelhub.lan=' + project.property('lan'))
+        }
+        // a second player for testing duels between players: ./gradlew runClient2 -Pjoin=localhost:25599
+        client2 {
+            client()
+            gameDirectory = project.file('run2')
+            programArguments.addAll('--username', 'Friend')
+            if (project.hasProperty('join')) programArguments.addAll('--quickPlayMultiplayer', project.property('join').toString())
+            if (project.hasProperty('win2')) jvmArguments.add('-Dduelhub.window=' + project.property('win2'))
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO

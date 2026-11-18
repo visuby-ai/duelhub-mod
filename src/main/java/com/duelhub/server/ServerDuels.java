@@ -1,6 +1,13 @@
 package com.duelhub.server;
 
 import com.duelhub.DuelHub;
+import com.duelhub.block.DuelTableBlock;
+import com.duelhub.block.TableLayout;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import com.duelhub.data.Banlists;
 import com.duelhub.data.CardDb;
 import com.duelhub.data.DataManager;
@@ -43,7 +50,13 @@ public final class ServerDuels {
 
     private record Invite(UUID from, String fromName, int[] main, int[] extra, String banlist, long at) {}
     /** A room waiting for a second player. Private rooms are not listed: they are joined with their 4-digit code. */
-    private record Room(String id, UUID host, String hostName, int[] main, int[] extra, String banlist, String code, long at) {}
+    private record Room(String id, UUID host, String hostName, int[] main, int[] extra, String banlist, String code, long at, TableRef table, int hostSide) {}
+    /** A duel table in the world (its first block). */
+    private record TableRef(ResourceKey<Level> dim, BlockPos master, Direction facing) {
+        TableLayout layout() { return new TableLayout(master, facing); }
+        boolean same(Level l, BlockPos p) { return l.dimension().equals(dim) && master.equals(p); }
+    }
+    private static final double TABLE_RANGE = 48;
     private final Map<String, Room> rooms = new LinkedHashMap<>(); // id -> room (one per host)
     private static final long ROOM_LIFETIME = 30 * 60_000;
     private static final class Game {
@@ -60,6 +73,12 @@ public final class ServerDuels {
         int winner = -1, game = 1;
         long overAt;
         Game(String id, UUID[] p, String[] n, int[][] main, int[][] extra, String banlist) { this.id = id; this.players = p; this.names = n; this.main = main; this.extra = extra; this.banlist = banlist; }
+        // played at a table: player 0 (the host) sits on hostSide; the board is shown to everyone near it
+        TableRef table;
+        int hostSide;
+        volatile String tableSnapshot;
+        final java.util.Set<UUID> tableSeen = new java.util.HashSet<>();
+        int side(int seat) { return seat == 0 ? hostSide : 1 - hostSide; }
     }
 
     private final Map<UUID, Invite> invites = new HashMap<>(); // target -> invite
@@ -135,15 +154,26 @@ public final class ServerDuels {
                 int[] main = ints(m.getAsJsonArray("main")), extra = ints(m.getAsJsonArray("extra"));
                 String why = problem(main, extra, banlist);
                 if (why != null) { notice(p, why, banlist == null ? "" : banlist); return; }
+                TableRef table = null; int hostSide = 0;
+                if (m.has("table")) { // sit down at a table in the world
+                    JsonArray a = m.getAsJsonArray("table");
+                    BlockPos pos = new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
+                    table = tableAt(p.serverLevel(), pos);
+                    if (table == null || p.position().distanceTo(table.layout().center) > 8) { notice(p, "duelhub.table.gone"); return; }
+                    if (tableBusy(table, me)) { notice(p, "duelhub.table.busy"); return; }
+                    TableLayout tl = table.layout();
+                    hostSide = p.position().distanceToSqr(tl.seat(0)) <= p.position().distanceToSqr(tl.seat(1)) ? 0 : 1;
+                }
                 closeRoomOf(me);
+                if (table != null) sit(p, table, hostSide);
                 String code = null;
                 if (m.has("private") && m.get("private").getAsBoolean()) {
                     SecureRandom rnd = new SecureRandom();
                     do code = String.format("%04d", rnd.nextInt(10000)); while (roomByCode(code) != null);
                 }
                 String id = UUID.randomUUID().toString().substring(0, 8);
-                rooms.put(id, new Room(id, me, p.getGameProfile().getName(), main, extra, banlist, code, System.currentTimeMillis()));
-                if (code != null) notice(p, "duelhub.room.createdPrivate", code); else notice(p, "duelhub.room.created");
+                rooms.put(id, new Room(id, me, p.getGameProfile().getName(), main, extra, banlist, code, System.currentTimeMillis(), table, hostSide));
+                if (code != null) notice(p, "duelhub.room.createdPrivate", code); else notice(p, table != null ? "duelhub.table.created" : "duelhub.room.created");
                 sendList(p);
             }
             case "roomClose" -> { closeRoomOf(me); sendList(p); }
@@ -159,10 +189,13 @@ public final class ServerDuels {
                 int[] main = ints(m.getAsJsonArray("main")), extra = ints(m.getAsJsonArray("extra"));
                 String why = problem(main, extra, r.banlist());
                 if (why != null) { notice(p, why, r.banlist() == null ? "" : r.banlist()); return; }
+                if (r.table() != null && !p.serverLevel().dimension().equals(r.table().dim())) { notice(p, "duelhub.table.elsewhere"); return; }
                 rooms.remove(r.id());
+                closeRoomOf(me);
                 notice(host, "duelhub.room.joined", p.getGameProfile().getName());
                 Game g = new Game(r.id(), new UUID[]{r.host(), me}, new String[]{r.hostName(), p.getGameProfile().getName()},
                         new int[][]{r.main(), main}, new int[][]{r.extra(), extra}, r.banlist());
+                if (r.table() != null && tableAt(server.getLevel(r.table().dim()), r.table().master()) != null) { g.table = r.table(); g.hostSide = r.hostSide(); }
                 start(g, new SecureRandom().nextInt(2)); // coin toss
             }
             case "reply" -> {
@@ -181,6 +214,18 @@ public final class ServerDuels {
                 start(g, new SecureRandom().nextInt(2)); // coin toss
             }
             case "list" -> sendList(p);
+            case "tableNear" -> { // /duelhub table: the nearest table, as if right-clicked
+                BlockPos best = null; double bestD = Double.MAX_VALUE;
+                for (BlockPos q : BlockPos.betweenClosed(p.blockPosition().offset(-5, -2, -5), p.blockPosition().offset(5, 2, 5))) {
+                    var st = p.serverLevel().getBlockState(q);
+                    if (st.getBlock() instanceof DuelTableBlock && DuelTableBlock.isMaster(st)) {
+                        double d = new TableLayout(q, st.getValue(DuelTableBlock.FACING)).center.distanceToSqr(p.position());
+                        if (d < bestD) { bestD = d; best = q.immutable(); }
+                    }
+                }
+                if (best == null) notice(p, "duelhub.table.none");
+                else tableClicked(p, best, p.serverLevel().getBlockState(best).getValue(DuelTableBlock.FACING));
+            }
             case "watch" -> {
                 Game g = games.get(m.get("id").getAsString());
                 if (g == null || playing.containsKey(me)) { notice(p, "duelhub.net.gone"); return; }
@@ -245,6 +290,7 @@ public final class ServerDuels {
             }
             if (r.code() != null) continue; // private: joined by code only
             JsonObject o = new JsonObject(); o.addProperty("id", r.id()); o.addProperty("host", r.hostName());
+            if (r.table() != null) o.addProperty("table", true);
             if (r.banlist() != null) o.addProperty("banlist", r.banlist());
             ra.add(o);
         }
@@ -263,6 +309,7 @@ public final class ServerDuels {
         closeRoomOf(g.players[0]); closeRoomOf(g.players[1]);
         playing.put(g.players[0], g.id); playing.put(g.players[1], g.id);
         g.over = false; g.winner = -1; g.rematch[0] = g.rematch[1] = false;
+        if (g.table != null) for (int s = 0; s < 2; s++) { ServerPlayer p = player(g.players[s]); if (p != null) sit(p, g.table, g.side(s)); }
         Duel.Config cfg = new Duel.Config();
         cfg.main = g.main; cfg.extra = g.extra; cfg.bot = new boolean[]{false, false};
         cfg.firstPlayer = firstPlayer;
@@ -313,7 +360,10 @@ public final class ServerDuels {
         }
         ReplayData replay = d.winner >= 0 ? d.replayData() : null;
         int winner = d.winner;
+        TableRef table = g.table;
+        if (table != null) g.tableSnapshot = watch[g.hostSide == 0 ? 0 : 1]; // the board as seen from the table's side 0, hands hidden
         server.execute(() -> {
+            if (table != null && g.table == table) showTable(g, true);
             boolean ended = replay != null && !g.over;
             if (ended) { g.over = true; g.overAt = System.currentTimeMillis(); g.winner = winner; }
             for (int s = 0; s < 2; s++) {
@@ -338,11 +388,115 @@ public final class ServerDuels {
         JsonObject m = new JsonObject(); m.addProperty("t", "state"); m.addProperty("id", g.id + "#" + g.game); m.addProperty("seat", seat);
         m.addProperty("opponent", g.names[1 - seat]);
         if (g.banlist != null) m.addProperty("banlist", g.banlist);
+        if (g.table != null) { JsonObject t = tableJson(g.table); t.addProperty("side", g.side(seat)); m.add("table", t); }
         m.add("snapshot", DuelNet.GSON.fromJson(snapshot, JsonObject.class));
         return m;
     }
 
+    // ---------------------------------------------------------------- tables in the world
+
+    private static JsonObject tableJson(TableRef t) {
+        JsonObject o = new JsonObject();
+        o.addProperty("x", t.master().getX()); o.addProperty("y", t.master().getY()); o.addProperty("z", t.master().getZ());
+        o.addProperty("f", t.facing().get2DDataValue());
+        return o;
+    }
+
+    /** The table whose first block is here (null: no table). */
+    private static TableRef tableAt(Level level, BlockPos master) {
+        if (level == null) return null;
+        var s = level.getBlockState(master);
+        if (!(s.getBlock() instanceof DuelTableBlock) || !DuelTableBlock.isMaster(s)) return null;
+        return new TableRef(level.dimension(), master, s.getValue(DuelTableBlock.FACING));
+    }
+
+    /** Someone else is playing or waiting at this table. */
+    private boolean tableBusy(TableRef t, UUID me) {
+        for (Room r : rooms.values()) if (r.table() != null && r.table().equals(t) && !r.host().equals(me)) return true;
+        for (Game g : games.values()) if (g.table != null && g.table.equals(t) && !g.over) return true;
+        return false;
+    }
+
+    /** Puts a player on their side of the table, looking at it. */
+    private static void sit(ServerPlayer p, TableRef t, int side) {
+        ServerLevel level = p.server.getLevel(t.dim());
+        if (level == null) return;
+        TableLayout l = t.layout();
+        var seat = l.seat(side);
+        p.teleportTo(level, seat.x, seat.y, seat.z, l.seatYaw(side), TableLayout.SEAT_PITCH);
+    }
+
+    /** Sends the board to everyone near the table (all of them, or only those who don't have it yet). */
+    private void showTable(Game g, boolean everyone) {
+        TableRef t = g.table;
+        String snap = g.tableSnapshot;
+        if (t == null || snap == null) return;
+        ServerLevel level = server.getLevel(t.dim());
+        var center = t.layout().center;
+        java.util.Set<UUID> near = new java.util.HashSet<>();
+        JsonObject m = null;
+        if (level != null) for (ServerPlayer p : level.players()) {
+            if (p.position().distanceToSqr(center) > TABLE_RANGE * TABLE_RANGE) continue;
+            near.add(p.getUUID());
+            if (!everyone && g.tableSeen.contains(p.getUUID())) continue;
+            if (m == null) { m = tableJson(t); m.addProperty("t", "table"); m.add("snapshot", DuelNet.GSON.fromJson(snap, JsonObject.class)); }
+            DuelNet.send(p, m);
+        }
+        for (UUID u : g.tableSeen) if (!near.contains(u)) { ServerPlayer p = player(u); if (p != null) clearTable(p, t); }
+        g.tableSeen.clear(); g.tableSeen.addAll(near);
+    }
+
+    private static void clearTable(ServerPlayer p, TableRef t) { JsonObject m = tableJson(t); m.addProperty("t", "tableClear"); DuelNet.send(p, m); }
+
+    private void hideTable(Game g) {
+        if (g.table == null) return;
+        for (UUID u : g.tableSeen) { ServerPlayer p = player(u); if (p != null) clearTable(p, g.table); }
+        g.tableSeen.clear();
+    }
+
+    /** Right-click on a table: what is going on there, for the table screen. */
+    public void tableClicked(ServerPlayer p, BlockPos master, Direction facing) {
+        TableRef t = tableAt(p.serverLevel(), master);
+        if (t == null) { notice(p, "duelhub.table.broken"); return; }
+        for (Game g : games.values()) if (t.equals(g.table) && !g.over) {
+            int seat = g.players[0].equals(p.getUUID()) ? 0 : g.players[1].equals(p.getUUID()) ? 1 : -1;
+            if (seat >= 0) { sit(p, t, g.side(seat)); g.thread.execute(() -> publish(g, null)); } // back to your seat and your screen
+            else notice(p, "duelhub.table.busy");
+            return;
+        }
+        JsonObject m = tableJson(t); m.addProperty("t", "tableOpen");
+        for (Room r : rooms.values()) if (t.equals(r.table())) {
+            JsonObject o = new JsonObject(); o.addProperty("id", r.id()); o.addProperty("host", r.hostName()); o.addProperty("mine", r.host().equals(p.getUUID()));
+            if (r.banlist() != null) o.addProperty("banlist", r.banlist());
+            if (r.code() != null && r.host().equals(p.getUUID())) o.addProperty("code", r.code());
+            o.addProperty("private", r.code() != null);
+            m.add("room", o);
+        }
+        DuelNet.send(p, m);
+    }
+
+    /** A table was broken: rooms there close, duels there go on in the flat duel screen. */
+    public void tableRemoved(Level level, BlockPos master) {
+        if (server == null) return;
+        for (Room r : new ArrayList<>(rooms.values())) if (r.table() != null && r.table().same(level, master)) {
+            rooms.remove(r.id());
+            ServerPlayer h = player(r.host()); if (h != null) notice(h, "duelhub.table.broken");
+        }
+        for (Game g : games.values()) if (g.table != null && g.table.same(level, master)) {
+            hideTable(g);
+            g.table = null;
+            if (g.duel != null) g.thread.execute(() -> publish(g, null));
+        }
+    }
+
+    /** Every second: people who walk up to a table see its duel, people who walk away stop receiving it. */
+    public void tableTick() {
+        if (server == null) return;
+        for (Game g : games.values()) if (g.table != null) showTable(g, false);
+    }
+
     private void close(Game g) {
+        hideTable(g);
         g.over = true;
         games.remove(g.id);
         for (UUID u : g.players) playing.remove(u, g.id);

@@ -30,7 +30,11 @@ public final class ClientEvents {
             Minecraft mc = Minecraft.getInstance();
             mc.tell(() -> mc.setScreen(new DuelMenuScreen())); // after the chat screen closes
             return 1;
-        }).then(Commands.literal("online").executes(ctx -> { // straight to the rooms
+        }).then(Commands.literal("table").executes(ctx -> { // the nearest duel table, as if right-clicked
+            com.google.gson.JsonObject m = new com.google.gson.JsonObject(); m.addProperty("t", "tableNear");
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new com.duelhub.net.DuelNet.ToServer(com.duelhub.net.DuelNet.GSON.toJson(m)));
+            return 1;
+        })).then(Commands.literal("online").executes(ctx -> { // straight to the rooms
             Minecraft mc = Minecraft.getInstance();
             mc.tell(() -> mc.setScreen(new OnlineScreen()));
             return 1;

@@ -238,5 +238,21 @@
   "duelhub.room.createdPrivate": "สร้างห้องส่วนตัวแล้ว รหัส %s: บอกรหัสนี้ให้เพื่อน",
   "duelhub.room.notFound": "ไม่มีห้องนี้แล้ว (หรือรหัสผิด)",
   "duelhub.room.own": "นี่คือห้องของคุณเอง",
-  "duelhub.room.joined": "%s เข้าห้องของคุณแล้ว: ดวลกัน!"
+  "duelhub.room.joined": "%s เข้าห้องของคุณแล้ว: ดวลกัน!",
+  "duelhub.table.title": "โต๊ะดวล",
+  "duelhub.table.free": "ยังไม่มีใครนั่ง: นั่งลงแล้วเปิดห้องได้เลย",
+  "duelhub.table.waiting": "%s รอคู่ดวลอยู่",
+  "duelhub.table.sit": "นั่งลง (เปิดห้อง)",
+  "duelhub.table.sitPrivate": "นั่งลง (ห้องส่วนตัว มีรหัส)",
+  "duelhub.table.join": "นั่งฝั่งตรงข้ามแล้วดวล",
+  "duelhub.table.needCode": "ห้องนี้เป็นห้องส่วนตัว: พิมพ์รหัส",
+  "duelhub.table.created": "นั่งลงแล้ว: รอคู่ดวลที่โต๊ะนี้",
+  "duelhub.table.busy": "มีคนกำลังเล่นที่โต๊ะนี้อยู่",
+  "duelhub.table.gone": "ยืนใกล้โต๊ะก่อนถึงจะนั่งได้",
+  "duelhub.table.broken": "โต๊ะดวลนั้นไม่อยู่แล้ว",
+  "duelhub.table.elsewhere": "โต๊ะนั้นอยู่อีกมิติ: ไปที่นั่นก่อน",
+  "duelhub.table.view2d": "แบบแบน",
+  "duelhub.table.view3d": "โต๊ะ",
+  "duelhub.room.atTable": "ที่โต๊ะ",
+  "duelhub.table.none": "ไม่มีโต๊ะดวลอยู่ใกล้ๆ"
 }

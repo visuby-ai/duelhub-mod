@@ -126,7 +126,7 @@ public class OnlineScreen extends HubScreen {
         }
         for (int i = 0; i < Math.min(5, rooms.size()); i++) {
             JsonObject r = rooms.get(i);
-            String line = r.get("host").getAsString() + (r.has("banlist") ? " · " + r.get("banlist").getAsString() : "");
+            String line = r.get("host").getAsString() + (r.has("table") ? " · " + Component.translatable("duelhub.room.atTable").getString() : "") + (r.has("banlist") ? " · " + r.get("banlist").getAsString() : "");
             g.fill(rx, iy, rx + w, iy + 18, 0xFF14202E);
             g.drawString(font, clip(line, w - 60), rx + 4, iy + 5, TEXT, false);
             String id = r.get("id").getAsString();

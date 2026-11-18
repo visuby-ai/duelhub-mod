@@ -23,6 +23,9 @@ public final class RemoteSession implements Session {
     /** The other player asked for a rematch. */
     public volatile boolean rematchAsked;
     public volatile String banlist;
+    /** Played at a table in the world (null: the flat duel screen), and your side of it. */
+    public volatile com.duelhub.block.TableLayout table;
+    public volatile int tableSide;
     private boolean rematchSent;
 
     RemoteSession(String id, String opponent) { this.id = id; this.opponent = opponent; }
@@ -33,6 +36,8 @@ public final class RemoteSession implements Session {
         watch = m.has("watch") && m.get("watch").getAsBoolean();
         rematchAsked = m.has("rematch") && m.get("rematch").getAsBoolean();
         banlist = m.has("banlist") ? m.get("banlist").getAsString() : null;
+        if (m.has("table")) { JsonObject t = m.getAsJsonObject("table"); tableSide = t.get("side").getAsInt(); if (table == null || !table.master.equals(TableClient.pos(t))) table = TableClient.layout(t); }
+        else table = null;
         sentAt = 0;
     }
 

@@ -1,1 +1,92 @@
-{ "variants": { "": { "model": "duelhub:block/duel_table" } } }
+{
+ "variants": {
+  "facing=north,px=0,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 270
+  },
+  "facing=north,px=0,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 0
+  },
+  "facing=north,px=1,pz=0": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=north,px=1,pz=1": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=north,px=2,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 180
+  },
+  "facing=north,px=2,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 90
+  },
+  "facing=south,px=0,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 90
+  },
+  "facing=south,px=0,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 180
+  },
+  "facing=south,px=1,pz=0": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=south,px=1,pz=1": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=south,px=2,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 0
+  },
+  "facing=south,px=2,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 270
+  },
+  "facing=west,px=0,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 180
+  },
+  "facing=west,px=0,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 270
+  },
+  "facing=west,px=1,pz=0": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=west,px=1,pz=1": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=west,px=2,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 90
+  },
+  "facing=west,px=2,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 0
+  },
+  "facing=east,px=0,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 0
+  },
+  "facing=east,px=0,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 90
+  },
+  "facing=east,px=1,pz=0": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=east,px=1,pz=1": {
+   "model": "duelhub:block/duel_table_middle"
+  },
+  "facing=east,px=2,pz=0": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 270
+  },
+  "facing=east,px=2,pz=1": {
+   "model": "duelhub:block/duel_table_corner",
+   "y": 180
+  }
+ }
+}

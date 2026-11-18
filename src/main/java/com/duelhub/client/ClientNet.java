@@ -53,9 +53,15 @@ public final class ClientNet {
                 current.update(m);
                 if (!(mc.screen instanceof DuelScreen ds && ds.session() == current)) mc.setScreen(new DuelScreen(current));
             }
+            case "table" -> TableClient.put(m);
+            case "tableClear" -> TableClient.clear(m);
+            case "tableOpen" -> mc.setScreen(new TableScreen(m));
             default -> {}
         }
     }
+
+    /** Your duel with another player (or the one you watch), if any. */
+    public static RemoteSession current() { return current; }
 
     private static void send(JsonObject m) { PacketDistributor.sendToServer(new DuelNet.ToServer(DuelNet.GSON.toJson(m))); }
 
@@ -63,14 +69,17 @@ public final class ClientNet {
     public static void askList() { askList(3000); }
     public static void askList(long every) {
         var conn = Minecraft.getInstance().getConnection();
-        if (conn != lastConnection) { lastConnection = conn; rooms = List.of(); duels = List.of(); myRoom = null; listed = false; listAskedAt = 0; } // another world / server
+        if (conn != lastConnection) { lastConnection = conn; TableClient.clearAll(); current = null; rooms = List.of(); duels = List.of(); myRoom = null; listed = false; listAskedAt = 0; } // another world / server
         if (conn == null || System.currentTimeMillis() - listAskedAt < every) return;
         listAskedAt = System.currentTimeMillis();
         JsonObject m = new JsonObject(); m.addProperty("t", "list"); send(m);
     }
 
-    public static void createRoom(int[] main, int[] extra, String banlist, boolean priv) {
+    public static void createRoom(int[] main, int[] extra, String banlist, boolean priv) { createRoom(main, extra, banlist, priv, null); }
+    /** table: the table's first block (sit down there), or null. */
+    public static void createRoom(int[] main, int[] extra, String banlist, boolean priv, net.minecraft.core.BlockPos table) {
         JsonObject m = new JsonObject(); m.addProperty("t", "roomCreate"); m.addProperty("private", priv);
+        if (table != null) { JsonArray a = new JsonArray(); a.add(table.getX()); a.add(table.getY()); a.add(table.getZ()); m.add("table", a); }
         if (banlist != null) m.addProperty("banlist", banlist);
         m.add("main", DuelNet.GSON.toJsonTree(main)); m.add("extra", DuelNet.GSON.toJsonTree(extra));
         send(m);

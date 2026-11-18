@@ -27,6 +27,9 @@ public final class ModContent {
 
     public static final DeferredBlock<Block> DUEL_TABLE = BLOCKS.register("duel_table",
             () -> new DuelTableBlock(BlockBehaviour.Properties.of().strength(2.0f).sound(SoundType.WOOD).noOcclusion()));
+    public static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, DuelHub.MODID);
+    public static final Supplier<net.minecraft.world.level.block.entity.BlockEntityType<com.duelhub.block.DuelTableBlockEntity>> DUEL_TABLE_BE = BLOCK_ENTITIES.register("duel_table",
+            () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(com.duelhub.block.DuelTableBlockEntity::new, DUEL_TABLE.get()).build(null));
     public static final DeferredItem<BlockItem> DUEL_TABLE_ITEM = ITEMS.registerSimpleBlockItem("duel_table", DUEL_TABLE);
 
     public static final Supplier<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
@@ -38,6 +41,7 @@ public final class ModContent {
     static void register(IEventBus bus) {
         BLOCKS.register(bus);
         ITEMS.register(bus);
+        BLOCK_ENTITIES.register(bus);
         TABS.register(bus);
     }
 }
