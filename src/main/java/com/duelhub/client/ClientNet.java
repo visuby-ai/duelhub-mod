@@ -18,6 +18,12 @@ public final class ClientNet {
     /** Duels running on this server (for watching), newest answer from the server. */
     public static volatile List<JsonObject> duels = List.of();
     private static long listAskedAt;
+    /** Rooms waiting for a player, and your own room (null: none). */
+    public static volatile List<JsonObject> rooms = List.of();
+    public static volatile JsonObject myRoom;
+    /** The server answered at least once (it has the mod). */
+    public static volatile boolean listed;
+    private static Object lastConnection;
 
     public static void install() { DuelNet.clientHandler = ClientNet::handle; }
 
@@ -35,6 +41,11 @@ public final class ClientNet {
                 List<JsonObject> l = new java.util.ArrayList<>();
                 for (var e : m.getAsJsonArray("duels")) l.add(e.getAsJsonObject());
                 duels = l;
+                List<JsonObject> r = new java.util.ArrayList<>();
+                if (m.has("rooms")) for (var e : m.getAsJsonArray("rooms")) r.add(e.getAsJsonObject());
+                rooms = r;
+                myRoom = m.has("myRoom") ? m.getAsJsonObject("myRoom") : null;
+                listed = true;
             }
             case "state" -> {
                 String id = m.get("id").getAsString();
@@ -49,10 +60,28 @@ public final class ClientNet {
     private static void send(JsonObject m) { PacketDistributor.sendToServer(new DuelNet.ToServer(DuelNet.GSON.toJson(m))); }
 
     /** Asks the server for its running duels (at most every 3 seconds). */
-    public static void askList() {
-        if (Minecraft.getInstance().getConnection() == null || System.currentTimeMillis() - listAskedAt < 3000) return;
+    public static void askList() { askList(3000); }
+    public static void askList(long every) {
+        var conn = Minecraft.getInstance().getConnection();
+        if (conn != lastConnection) { lastConnection = conn; rooms = List.of(); duels = List.of(); myRoom = null; listed = false; listAskedAt = 0; } // another world / server
+        if (conn == null || System.currentTimeMillis() - listAskedAt < every) return;
         listAskedAt = System.currentTimeMillis();
         JsonObject m = new JsonObject(); m.addProperty("t", "list"); send(m);
+    }
+
+    public static void createRoom(int[] main, int[] extra, String banlist, boolean priv) {
+        JsonObject m = new JsonObject(); m.addProperty("t", "roomCreate"); m.addProperty("private", priv);
+        if (banlist != null) m.addProperty("banlist", banlist);
+        m.add("main", DuelNet.GSON.toJsonTree(main)); m.add("extra", DuelNet.GSON.toJsonTree(extra));
+        send(m);
+    }
+    public static void closeRoom() { JsonObject m = new JsonObject(); m.addProperty("t", "roomClose"); send(m); myRoom = null; }
+    /** Joins a listed room (id) or a private one (code). */
+    public static void joinRoom(String id, String code, int[] main, int[] extra) {
+        JsonObject m = new JsonObject(); m.addProperty("t", "roomJoin");
+        if (code != null) m.addProperty("code", code); else m.addProperty("id", id);
+        m.add("main", DuelNet.GSON.toJsonTree(main)); m.add("extra", DuelNet.GSON.toJsonTree(extra));
+        send(m);
     }
 
     public static void watch(String id) { JsonObject m = new JsonObject(); m.addProperty("t", "watch"); m.addProperty("id", id.contains("#") ? id.substring(0, id.indexOf('#')) : id); send(m); }

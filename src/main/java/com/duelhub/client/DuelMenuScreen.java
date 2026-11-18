@@ -14,8 +14,7 @@ import java.util.List;
 
 /** The Duel tab: download the card data (first time), choose decks and AI level, coin toss, start. */
 public class DuelMenuScreen extends HubScreen {
-    private static int lastMine = 0, lastOpp = 1, lastLevel = 1, pickPlayer = 0, pickBanlist = 0;
-    private int duelScroll;
+    private static int lastMine = 0, lastOpp = 1, lastLevel = 1;
     private static final String[] LEVELS = {"easy", "normal", "hard"};
 
     /** A deck to pick: your own (valid) decks first, then the AI's decks. */
@@ -76,39 +75,10 @@ public class DuelMenuScreen extends HubScreen {
         choice(g, cx, by + 44, "duelhub.menu.level", Component.translatable("duelhub.level." + LEVELS[lastLevel]).getString(), () -> lastLevel = (lastLevel + 1) % 3, () -> lastLevel = Math.floorMod(lastLevel - 1, 3));
         button(g, cx - 100, by + 70, 200, 20, Component.translatable("duelhub.menu.start").getString(), () -> { toss = 1; });
         g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, by + 93, MUTED);
-        // duel another player on this server
-        var others = ClientNet.others();
-        if (!others.isEmpty()) {
-            ClientNet.askList();
-            pickPlayer = Math.floorMod(pickPlayer, others.size());
-            var target = others.get(pickPlayer);
-            List<String> bans = new ArrayList<>(); bans.add(null);
-            for (var b : ClientData.data().banlists().all()) bans.add(b.id());
-            pickBanlist = Math.floorMod(pickBanlist, bans.size());
-            String ban = bans.get(pickBanlist);
-            int py = by + 126;
-            g.drawCenteredString(font, Component.translatable("duelhub.net.title"), cx, py, GOLD);
-            choice(g, cx, py + 12, "duelhub.net.player", target.getProfile().getName(), () -> pickPlayer++, () -> pickPlayer--);
-            choice(g, cx, py + 34, "duelhub.net.banlist", ban == null ? Component.translatable("duelhub.net.noBanlist").getString() : ClientData.data().banlists().get(ban).title(), () -> pickBanlist++, () -> pickBanlist--);
-            if (ban != null) {
-                List<Integer> all = new ArrayList<>(); for (int c : mine.get(lastMine).main()) all.add(c); for (int c : mine.get(lastMine).extra()) all.add(c);
-                List<String> over = com.duelhub.data.Banlists.over(ClientData.data().banlists().get(ban), all, ClientData.data().cards());
-                if (!over.isEmpty()) g.drawCenteredString(font, clip(Component.translatable("duelhub.net.overBanlist", String.join(", ", over)).getString(), width - 20), cx, py + 57, RED);
-            }
-            button(g, cx - 100, py + 68, 200, 18, Component.translatable("duelhub.net.challenge").getString(), () -> ClientNet.challenge(target.getProfile().getId(), mine.get(lastMine).main(), mine.get(lastMine).extra(), ban));
-            // duels running on this server: watch
-            List<com.google.gson.JsonObject> duels = ClientNet.duels;
-            int ly = py + 92;
-            if (!duels.isEmpty()) g.drawCenteredString(font, Component.translatable("duelhub.net.running"), cx, ly, GOLD);
-            for (int i = 0; i < Math.min(4, duels.size()); i++) {
-                var du = duels.get(i);
-                String line = du.get("a").getAsString() + " vs " + du.get("b").getAsString() + " · " + Component.translatable(du.get("over").getAsBoolean() ? "duelhub.net.ended" : "duelhub.net.turn", du.get("turn").getAsInt()).getString()
-                        + (du.has("banlist") ? " · " + du.get("banlist").getAsString() : "") + (du.get("watchers").getAsInt() > 0 ? " · 👁 " + du.get("watchers").getAsInt() : "");
-                g.drawString(font, clip(line, 196), cx - 100, ly + 12 + i * 16 + 3, TEXT, false);
-                String id = du.get("id").getAsString();
-                button(g, cx + 102, ly + 12 + i * 16, 50, 14, Component.translatable("duelhub.net.watch").getString(), () -> ClientNet.watch(id));
-            }
-        }
+        // play with friends: rooms, challenges and duels to watch have their own screen
+        if (minecraft.getConnection() != null) ClientNet.askList();
+        int waiting = ClientNet.rooms.size();
+        button(g, cx - 100, by + 126, 200, 22, Component.translatable("duelhub.room.button").getString() + (waiting > 0 ? " · " + Component.translatable("duelhub.room.count", waiting).getString() : ""), () -> minecraft.setScreen(new OnlineScreen()));
         button(g, cx - 100, by + 104, 98, 16, Component.translatable("duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
         button(g, cx + 2, by + 104, 98, 16, Component.translatable("duelhub.tab.decks").getString(), () -> minecraft.setScreen(new DeckScreen()));
     }

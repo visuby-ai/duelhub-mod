@@ -42,6 +42,10 @@ public final class ServerDuels {
     private static final int MAX_WATCHERS = 20;
 
     private record Invite(UUID from, String fromName, int[] main, int[] extra, String banlist, long at) {}
+    /** A room waiting for a second player. Private rooms are not listed: they are joined with their 4-digit code. */
+    private record Room(String id, UUID host, String hostName, int[] main, int[] extra, String banlist, String code, long at) {}
+    private final Map<String, Room> rooms = new LinkedHashMap<>(); // id -> room (one per host)
+    private static final long ROOM_LIFETIME = 30 * 60_000;
     private static final class Game {
         final String id;
         final UUID[] players;
@@ -65,7 +69,7 @@ public final class ServerDuels {
     private MinecraftServer server;
     private DataManager data;
 
-    public void attach(MinecraftServer s) { this.server = s; }
+    public void attach(MinecraftServer s) { this.server = s; data(); } // start loading the cards now: rooms work at once
 
     /** The server's card data: downloaded once by itself (a dedicated server has nobody to ask). */
     private DataManager data() {
@@ -122,6 +126,45 @@ public final class ServerDuels {
                 DuelNet.send(target, inv);
                 notice(p, "duelhub.net.sent", target.getGameProfile().getName());
             }
+            case "roomCreate" -> {
+                freeIfOver(me);
+                if (data().state() != DataManager.State.READY) { notice(p, "duelhub.net.notReady"); return; }
+                if (playing.containsKey(me)) { notice(p, "duelhub.net.busy", p.getGameProfile().getName()); return; }
+                String banlist = m.has("banlist") && !m.get("banlist").getAsString().isEmpty() ? m.get("banlist").getAsString() : null;
+                if (banlist != null && data().banlists().get(banlist) == null) banlist = null;
+                int[] main = ints(m.getAsJsonArray("main")), extra = ints(m.getAsJsonArray("extra"));
+                String why = problem(main, extra, banlist);
+                if (why != null) { notice(p, why, banlist == null ? "" : banlist); return; }
+                closeRoomOf(me);
+                String code = null;
+                if (m.has("private") && m.get("private").getAsBoolean()) {
+                    SecureRandom rnd = new SecureRandom();
+                    do code = String.format("%04d", rnd.nextInt(10000)); while (roomByCode(code) != null);
+                }
+                String id = UUID.randomUUID().toString().substring(0, 8);
+                rooms.put(id, new Room(id, me, p.getGameProfile().getName(), main, extra, banlist, code, System.currentTimeMillis()));
+                if (code != null) notice(p, "duelhub.room.createdPrivate", code); else notice(p, "duelhub.room.created");
+                sendList(p);
+            }
+            case "roomClose" -> { closeRoomOf(me); sendList(p); }
+            case "roomJoin" -> {
+                freeIfOver(me);
+                Room r = m.has("code") ? roomByCode(m.get("code").getAsString().trim()) : rooms.get(m.has("id") ? m.get("id").getAsString() : "");
+                if (r == null || (r.code() != null && !m.has("code"))) { notice(p, "duelhub.room.notFound"); return; }
+                if (r.host().equals(me)) { notice(p, "duelhub.room.own"); return; }
+                freeIfOver(r.host());
+                ServerPlayer host = player(r.host());
+                if (host == null || playing.containsKey(r.host())) { rooms.remove(r.id()); notice(p, "duelhub.room.notFound"); return; }
+                if (playing.containsKey(me)) { notice(p, "duelhub.net.busy", p.getGameProfile().getName()); return; }
+                int[] main = ints(m.getAsJsonArray("main")), extra = ints(m.getAsJsonArray("extra"));
+                String why = problem(main, extra, r.banlist());
+                if (why != null) { notice(p, why, r.banlist() == null ? "" : r.banlist()); return; }
+                rooms.remove(r.id());
+                notice(host, "duelhub.room.joined", p.getGameProfile().getName());
+                Game g = new Game(r.id(), new UUID[]{r.host(), me}, new String[]{r.hostName(), p.getGameProfile().getName()},
+                        new int[][]{r.main(), main}, new int[][]{r.extra(), extra}, r.banlist());
+                start(g, new SecureRandom().nextInt(2)); // coin toss
+            }
             case "reply" -> {
                 Invite inv = invites.remove(me);
                 if (inv == null || System.currentTimeMillis() - inv.at() > 5 * 60_000) { notice(p, "duelhub.net.expired"); return; }
@@ -137,21 +180,7 @@ public final class ServerDuels {
                         new String[]{inv.fromName(), p.getGameProfile().getName()}, new int[][]{inv.main(), main}, new int[][]{inv.extra(), extra}, inv.banlist());
                 start(g, new SecureRandom().nextInt(2)); // coin toss
             }
-            case "list" -> {
-                JsonObject out = new JsonObject(); out.addProperty("t", "list");
-                JsonArray arr = new JsonArray();
-                for (Game g : games.values()) {
-                    if (g.over && System.currentTimeMillis() - g.overAt > 60_000) continue;
-                    JsonObject o = new JsonObject();
-                    o.addProperty("id", g.id); o.addProperty("a", g.names[0]); o.addProperty("b", g.names[1]);
-                    o.addProperty("turn", g.duel == null ? 0 : g.duel.turn); o.addProperty("game", g.game); o.addProperty("over", g.over);
-                    o.addProperty("watchers", g.watchers.size());
-                    if (g.banlist != null) o.addProperty("banlist", g.banlist);
-                    arr.add(o);
-                }
-                out.add("duels", arr);
-                DuelNet.send(p, out);
-            }
+            case "list" -> sendList(p);
             case "watch" -> {
                 Game g = games.get(m.get("id").getAsString());
                 if (g == null || playing.containsKey(me)) { notice(p, "duelhub.net.gone"); return; }
@@ -188,6 +217,41 @@ public final class ServerDuels {
         }
     }
 
+    private Room roomByCode(String code) { for (Room r : rooms.values()) if (code.equals(r.code())) return r; return null; }
+    private void closeRoomOf(UUID u) { rooms.values().removeIf(r -> r.host().equals(u)); }
+
+    /** Rooms waiting for a player (and your own), and the duels you can watch. */
+    private void sendList(ServerPlayer p) {
+        JsonObject out = new JsonObject(); out.addProperty("t", "list");
+        JsonArray arr = new JsonArray();
+        for (Game g : games.values()) {
+            if (g.over && System.currentTimeMillis() - g.overAt > 60_000) continue;
+            JsonObject o = new JsonObject();
+            o.addProperty("id", g.id); o.addProperty("a", g.names[0]); o.addProperty("b", g.names[1]);
+            o.addProperty("turn", g.duel == null ? 0 : g.duel.turn); o.addProperty("game", g.game); o.addProperty("over", g.over);
+            o.addProperty("watchers", g.watchers.size());
+            if (g.banlist != null) o.addProperty("banlist", g.banlist);
+            arr.add(o);
+        }
+        out.add("duels", arr);
+        JsonArray ra = new JsonArray();
+        for (Room r : rooms.values()) {
+            if (r.host().equals(p.getUUID())) {
+                JsonObject mine = new JsonObject(); mine.addProperty("id", r.id());
+                if (r.code() != null) mine.addProperty("code", r.code());
+                if (r.banlist() != null) mine.addProperty("banlist", r.banlist());
+                out.add("myRoom", mine);
+                continue;
+            }
+            if (r.code() != null) continue; // private: joined by code only
+            JsonObject o = new JsonObject(); o.addProperty("id", r.id()); o.addProperty("host", r.hostName());
+            if (r.banlist() != null) o.addProperty("banlist", r.banlist());
+            ra.add(o);
+        }
+        out.add("rooms", ra);
+        DuelNet.send(p, out);
+    }
+
     /** A finished room (no rematch) does not keep its players from new duels. */
     private void freeIfOver(UUID u) { String id = playing.get(u); Game g = id == null ? null : games.get(id); if (g != null && g.over) close(g); }
 
@@ -196,6 +260,7 @@ public final class ServerDuels {
 
     private void start(Game g, int firstPlayer) {
         games.put(g.id, g);
+        closeRoomOf(g.players[0]); closeRoomOf(g.players[1]);
         playing.put(g.players[0], g.id); playing.put(g.players[1], g.id);
         g.over = false; g.winner = -1; g.rematch[0] = g.rematch[1] = false;
         Duel.Config cfg = new Duel.Config();
@@ -290,6 +355,7 @@ public final class ServerDuels {
     public void left(ServerPlayer p) {
         UUID u = p.getUUID();
         invites.remove(u);
+        closeRoomOf(u);
         unwatch(u);
         String id = playing.get(u);
         Game g = id == null ? null : games.get(id);
@@ -307,11 +373,12 @@ public final class ServerDuels {
     public void tick() {
         long now = System.currentTimeMillis();
         for (Game g : new ArrayList<>(games.values())) if (g.over && now - g.overAt > 10 * 60_000) close(g);
+        rooms.values().removeIf(r -> now - r.at() > ROOM_LIFETIME);
     }
 
     public void stopAll() {
         for (Game g : new ArrayList<>(games.values())) close(g);
-        invites.clear(); watching.clear();
+        invites.clear(); watching.clear(); rooms.clear();
         server = null;
     }
 }

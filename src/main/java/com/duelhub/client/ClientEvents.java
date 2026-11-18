@@ -30,6 +30,10 @@ public final class ClientEvents {
             Minecraft mc = Minecraft.getInstance();
             mc.tell(() -> mc.setScreen(new DuelMenuScreen())); // after the chat screen closes
             return 1;
-        }));
+        }).then(Commands.literal("online").executes(ctx -> { // straight to the rooms
+            Minecraft mc = Minecraft.getInstance();
+            mc.tell(() -> mc.setScreen(new OnlineScreen()));
+            return 1;
+        })));
     }
 }
