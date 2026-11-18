@@ -31,6 +31,10 @@ public final class Duel implements AutoCloseable {
         public String botLevel = "normal";
         public String[] names = {"You", "AI"};
         public long[] seed;
+        /** A replay: the cards in their original order ([team, code, location, sequence, position]); nothing is shuffled. */
+        public int[][] cards;
+        /** Replay mode: nobody answers by themselves; answers come only through {@link #replayAnswer}. */
+        public boolean replay;
     }
 
     /** Something that happened, for the log and animations. */
@@ -61,8 +65,16 @@ public final class Duel implements AutoCloseable {
     public final List<Event> feed = new ArrayList<>();
     public final List<String> errors = Collections.synchronizedList(new ArrayList<>());
     public int selectHint; // HINT_SELECTMSG for the current question
-    private int feedSeq;
+    private int feedSeq, logCount;
     public int version;
+
+    // Undo / replay: same seed + same cards + same answers = the same duel.
+    private long[] seed;
+    private final List<int[]> setup = new ArrayList<>(); // [team, code, location, sequence, position], in order
+    private final List<byte[]> wires = new ArrayList<>(); // every answer sent to the core
+    private java.util.ArrayDeque<byte[]> queue;           // answers to replay while rebuilding (or a replay's next ones)
+    private boolean changed;                               // the core reported more than hints and questions
+    private final List<int[]> undoStack = new ArrayList<>(); // [seat, answers before]
 
     public Duel(OcgNative.Lib lib, CardDb db, Scripts scripts, Config cfg) {
         this.lib = lib; this.db = db; this.scripts = scripts; this.cfg = cfg;
@@ -102,9 +114,25 @@ public final class Duel implements AutoCloseable {
 
     /** Builds the duel, puts the (shuffled) decks in and runs until someone has to answer. */
     public void start() {
-        OcgNative.DuelOptions o = new OcgNative.DuelOptions();
         SecureRandom rng = new SecureRandom();
-        long[] seed = cfg.seed != null ? cfg.seed : new long[]{rng.nextLong(), rng.nextLong(), rng.nextLong(), rng.nextLong()};
+        seed = cfg.seed != null ? cfg.seed : new long[]{rng.nextLong(), rng.nextLong(), rng.nextLong(), rng.nextLong()};
+        setup.clear();
+        if (cfg.cards != null) for (int[] c : cfg.cards) setup.add(c.clone());
+        else for (int seat = 0; seat < 2; seat++) {
+            int team = team(seat);
+            List<Integer> deck = new ArrayList<>();
+            for (int c : cfg.main[seat]) deck.add(c);
+            Collections.shuffle(deck, rng); // the core does not shuffle the Main Deck itself
+            for (int c : deck) setup.add(new int[]{team, c, Ocg.DECK, 0, Ocg.FACEDOWN_DEFENSE});
+            for (int c : cfg.extra[seat]) setup.add(new int[]{team, c, Ocg.EXTRA, 0, Ocg.FACEDOWN_DEFENSE});
+        }
+        if (cfg.replay) queue = new java.util.ArrayDeque<>();
+        boot();
+        run();
+    }
+
+    private void boot() {
+        OcgNative.DuelOptions o = new OcgNative.DuelOptions();
         System.arraycopy(seed, 0, o.seed, 0, 4);
         o.flags = Ocg.MODE_MR5;
         o.cardReader = cardReader; o.cardReaderDone = cardReaderDone; o.scriptReader = scriptReader; o.logHandler = logHandler;
@@ -117,22 +145,31 @@ public final class Duel implements AutoCloseable {
             if (src == null) throw new IllegalStateException("card scripts missing: " + s);
             lib.OCG_LoadScript(handle, src, src.length, s);
         }
-        for (int seat = 0; seat < 2; seat++) {
-            int team = team(seat);
-            List<Integer> deck = new ArrayList<>();
-            for (int c : cfg.main[seat]) deck.add(c);
-            Collections.shuffle(deck, rng); // the core does not shuffle the Main Deck itself
-            for (int c : deck) newCard(team, c, Ocg.DECK);
-            for (int c : cfg.extra[seat]) newCard(team, c, Ocg.EXTRA);
+        for (int[] c : setup) {
+            OcgNative.NewCardInfo i = new OcgNative.NewCardInfo();
+            i.team = (byte) c[0]; i.duelist = 0; i.code = c[1]; i.con = (byte) c[0]; i.loc = c[2]; i.seq = c[3]; i.pos = c[4];
+            lib.OCG_DuelNewCard(handle, i);
         }
         lib.OCG_StartDuel(handle);
-        run();
     }
 
-    private void newCard(int team, int code, int loc) {
-        OcgNative.NewCardInfo i = new OcgNative.NewCardInfo();
-        i.team = (byte) team; i.duelist = 0; i.code = code; i.con = (byte) team; i.loc = loc; i.seq = 0; i.pos = Ocg.FACEDOWN_DEFENSE;
-        lib.OCG_DuelNewCard(handle, i);
+    private void resetState() {
+        prompt = null; promptSeat = -1; retry = false; winner = -1; turn = 0; turnPlayer = cfg.firstPlayer; phase = 0;
+        lp[0] = lp[1] = 8000; log.clear(); chain.clear(); feed.clear(); feedSeq = 0; logCount = 0; selectHint = 0;
+    }
+
+    /** Rebuilds the duel from the start with the first n answers (the table, log and feed come out the same). */
+    private void rebuild(int n) {
+        int errs = errors.size();
+        if (handle != null) { lib.OCG_DestroyDuel(handle); handle = null; }
+        List<byte[]> keep = new ArrayList<>(wires.subList(0, n));
+        wires.clear();
+        resetState();
+        queue = new java.util.ArrayDeque<>(keep);
+        boot();
+        run();
+        queue = cfg.replay ? new java.util.ArrayDeque<>() : null;
+        while (errors.size() > errs) errors.remove(errors.size() - 1); // replaying logs the same script errors again
     }
 
     /** Processes until a human must answer (bots answer here) or the duel ends. */
@@ -145,12 +182,14 @@ public final class Duel implements AutoCloseable {
                 for (Msg m : Msg.parseAll(p.getByteArray(0, len.getValue()))) {
                     if (m.type == Ocg.MSG_RETRY) { retry = true; continue; }
                     if (Ocg.isPrompt(m.type)) { prompt = m; promptSeat = seat(m.player); retry = false; }
+                    else if (m.type != Ocg.MSG_HINT) changed = true;
                     track(m);
                 }
             }
             if (status == Ocg.STATUS_END || winner >= 0) { prompt = null; break; }
             if (status == Ocg.STATUS_AWAITING) {
                 if (prompt == null) break;
+                if (queue != null) { if (queue.isEmpty()) break; sendRaw(queue.poll()); continue; } // rebuilding / replaying
                 if (cfg.bot[promptSeat]) { send(bot.answer(prompt, retry, this, promptSeat)); continue; }
                 // nothing to chain: pass for the player instead of asking (as EDOPro's client does)
                 if (prompt.type == Ocg.MSG_SELECT_CHAIN && prompt.selects.isEmpty() && !prompt.forced && !retry) { send(Resp.chain(-1)); continue; }
@@ -160,15 +199,55 @@ public final class Duel implements AutoCloseable {
         version++;
     }
 
-    private void send(Resp r) { selectHint = 0; lib.OCG_DuelSetResponse(handle, r.bytes, r.bytes.length); }
+    private void send(Resp r) { sendRaw(r.bytes); }
+    private void sendRaw(byte[] b) { selectHint = 0; wires.add(b); lib.OCG_DuelSetResponse(handle, b, b.length); }
 
     /** A person's answer. Returns false when the engine refused it (asked again). */
     public boolean respond(int seat, Resp r) {
-        if (winner >= 0 || prompt == null || promptSeat != seat) return false;
+        if (winner >= 0 || prompt == null || promptSeat != seat || cfg.replay) return false;
+        int before = wires.size();
+        changed = false;
         send(r);
         retry = false;
         run();
-        return !retry;
+        if (retry) return false;
+        // nothing happened yet (e.g. asked for a zone after choosing a card): this answer can be taken back
+        boolean quiet = !changed && wires.size() == before + 1 && winner < 0 && prompt != null && promptSeat == seat;
+        if (quiet) undoStack.add(new int[]{seat, before}); else undoStack.clear();
+        return true;
+    }
+
+    public boolean canUndo(int seat) {
+        return !undoStack.isEmpty() && undoStack.get(undoStack.size() - 1)[0] == seat && winner < 0 && prompt != null && promptSeat == seat;
+    }
+
+    /** Takes back the player's last answer while it has changed nothing yet. */
+    public boolean undo(int seat) {
+        if (!canUndo(seat)) return false;
+        int[] top = undoStack.remove(undoStack.size() - 1);
+        rebuild(top[1]);
+        version++;
+        return true;
+    }
+
+    /** Replay mode: the next saved answer, given before the core continues (as a player's would be). */
+    public void replayAnswer(byte[] wire) {
+        if (queue == null) return;
+        queue.add(wire);
+        if (prompt != null && winner < 0) sendRaw(queue.poll());
+        run();
+    }
+    public int logCount() { return logCount; }
+    public int feedSeq() { return feedSeq; }
+
+    /** Everything needed to play this duel again. */
+    public ReplayData replayData() {
+        ReplayData d = new ReplayData();
+        d.seed = seed.clone(); d.firstPlayer = cfg.firstPlayer; d.names = cfg.names.clone();
+        d.cards = setup.stream().map(int[]::clone).toArray(int[][]::new);
+        d.wires = wires.stream().map(w -> java.util.Base64.getEncoder().encodeToString(w)).toArray(String[]::new);
+        d.winner = winner; d.turns = turn; d.at = System.currentTimeMillis();
+        return d;
     }
 
     private Bot helper;
@@ -190,7 +269,7 @@ public final class Duel implements AutoCloseable {
         if (feed.size() > 120) feed.subList(0, feed.size() - 120).clear();
     }
     private Msg.Loc seatLoc(Msg.Loc l) { return l == null ? null : new Msg.Loc(seat(l.controller()), l.location(), l.sequence(), l.position()); }
-    private void addLog(String s) { log.add(0, s); if (log.size() > 120) log.remove(log.size() - 1); }
+    private void addLog(String s) { logCount++; log.add(0, s); if (log.size() > 120) log.remove(log.size() - 1); }
     private String who(int team) { return cfg.names[seat(team)]; }
 
     private void track(Msg m) {
