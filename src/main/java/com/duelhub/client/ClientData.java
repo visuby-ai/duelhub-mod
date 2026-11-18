@@ -42,6 +42,13 @@ public final class ClientData {
         return search;
     }
 
+    private static com.duelhub.data.Gacha gacha;
+    /** The gacha (null until the cards are loaded). */
+    public static synchronized com.duelhub.data.Gacha gacha() {
+        if (gacha == null && data().cards() != null) gacha = new com.duelhub.data.Gacha(data().dir(), data().cards());
+        return gacha;
+    }
+
     public static synchronized HistoryStore history() {
         if (history == null) history = new HistoryStore(data().dir());
         return history;

@@ -10,8 +10,8 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Reads the real card database (the website's copy, path given by -Dduelhub.devData). */
-class CardDbTest {
-    static Path dataDir() {
+public class CardDbTest {
+    public static Path dataDir() {
         String p = System.getProperty("duelhub.devData", "");
         Assumptions.assumeTrue(!p.isEmpty() && Files.exists(Path.of(p, "cards.cdb")), "no dev card data");
         return Path.of(p);

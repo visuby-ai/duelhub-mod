@@ -18,7 +18,7 @@ public class DuelMenuScreen extends HubScreen {
     private static final String[] LEVELS = {"easy", "normal", "hard"};
 
     /** A deck to pick: your own (valid) decks first, then the AI's decks. */
-    private record Choice(String name, int[] main, int[] extra) {}
+    private record Choice(String name, int[] main, int[] extra, int face) {}
     private List<Choice> mine, ai;
 
     // coin toss: 0 = none, 1 = call, 2 = flipping, 3 = result (you choose / AI chose)
@@ -34,8 +34,8 @@ public class DuelMenuScreen extends HubScreen {
         List<BotDecks.Deck> bots = BotDecks.build(d.cards());
         mine = new ArrayList<>(); ai = new ArrayList<>();
         for (DeckStore.Deck x : ClientData.decks().all())
-            if (DeckStore.problems(x, d.cards()).isEmpty()) mine.add(new Choice("★ " + x.name, ints(x.main), ints(x.extra)));
-        for (BotDecks.Deck b : bots) { mine.add(new Choice(b.name(), b.main(), b.extra())); ai.add(new Choice(b.name(), b.main(), b.extra())); }
+            if (DeckStore.problems(x, d.cards()).isEmpty()) mine.add(new Choice("★ " + x.name, ints(x.main), ints(x.extra), 0));
+        for (BotDecks.Deck b : bots) { mine.add(new Choice(b.name(), b.main(), b.extra(), b.face())); ai.add(new Choice(b.name(), b.main(), b.extra(), b.face())); }
         lastMine = Math.min(lastMine, Math.max(0, mine.size() - 1)); lastOpp = Math.min(lastOpp, Math.max(0, ai.size() - 1));
     }
     private static int[] ints(List<Integer> l) { return l.stream().mapToInt(Integer::intValue).toArray(); }
@@ -131,7 +131,7 @@ public class DuelMenuScreen extends HubScreen {
         cfg.firstPlayer = firstPlayer;
         cfg.botLevel = LEVELS[lastLevel];
         cfg.names = new String[]{minecraft.getUser().getName(), "AI · " + b.name()};
-        minecraft.setScreen(new DuelScreen(cfg, a.name(), LEVELS[lastLevel]));
+        minecraft.setScreen(new DuelScreen(cfg, a.name(), LEVELS[lastLevel], b.face()));
     }
 
     private int paragraph(GuiGraphics g, Component text, int y) {

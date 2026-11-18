@@ -67,10 +67,15 @@ public class DuelScreen extends Screen {
     private int lastPos = -1;
     private String startBanner;
 
-    public DuelScreen(Duel.Config cfg, String myDeck, String level) {
+    private final int[] faces = {0, 0};
+    private final String[] frames = {"gold", "silver"};
+
+    public DuelScreen(Duel.Config cfg, String myDeck, String level, int opponentFace) {
         super(Component.translatable("duelhub.menu.title"));
         this.session = new DuelSession(ClientData.data(), cfg);
         this.myDeck = myDeck; this.level = level;
+        com.duelhub.data.ProfileStore.Profile me = ClientData.profile().get();
+        faces[0] = me.avatar; frames[0] = ProfileScreen.unlockedFrames().contains(me.frame) ? me.frame : "gold"; faces[1] = opponentFace;
         this.startBanner = Component.translatable(cfg.firstPlayer == 0 ? "duelhub.duel.youFirst" : "duelhub.duel.youSecond").getString();
         this.startedAt = System.currentTimeMillis();
     }
@@ -268,10 +273,12 @@ public class DuelScreen extends Screen {
         for (int seat = 0; seat < 2; seat++) {
             DuelSession.Side p = s.players()[seat];
             int x = boardX + colW * 8 + 6, y = seat == 0 ? rowY(3) + ch / 2 : rowY(1);
-            if (x + 80 > width) x = width - 82;
-            g.fill(x, y, x + 80, y + 26, PANEL);
-            g.drawString(font, clip(p.name(), 76), x + 3, y + 3, s.turnPlayer() == seat ? GOLD : MUTED, false);
-            g.drawString(font, "LP " + p.lp(), x + 3, y + 14, TEXT, false);
+            if (x + 84 > width) x = width - 86;
+            g.fill(x, y, x + 84, y + 26, PANEL);
+            boolean replay = s.replayPos() >= 0;
+            Avatars.draw(g, font, replay ? 0 : faces[seat], p.name(), replay ? "gold" : frames[seat], x + 2, y + 2, 22);
+            g.drawString(font, clip(p.name(), 56), x + 27, y + 3, s.turnPlayer() == seat ? GOLD : MUTED, false);
+            g.drawString(font, "LP " + p.lp(), x + 27, y + 14, TEXT, false);
         }
     }
 
