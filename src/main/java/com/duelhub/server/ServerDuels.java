@@ -1,6 +1,7 @@
 package com.duelhub.server;
 
 import com.duelhub.DuelHub;
+import com.duelhub.data.Banlists;
 import com.duelhub.data.CardDb;
 import com.duelhub.data.DataManager;
 import com.duelhub.data.DeckStore;
@@ -22,6 +23,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -31,25 +33,35 @@ import java.util.concurrent.Executors;
 /**
  * Duels between players, run on the server (or the host's game when a single-player world is opened to LAN),
  * so nobody can see the other's hand. Each duel has its own engine thread; players only receive their side.
+ * Others on the server can watch (both hands hidden); after a duel both players can ask for a rematch.
  */
 public final class ServerDuels {
     private static ServerDuels instance;
     public static synchronized ServerDuels get() { if (instance == null) instance = new ServerDuels(); return instance; }
 
-    private record Invite(UUID from, String fromName, int[] main, int[] extra, long at) {}
+    private static final int MAX_WATCHERS = 20;
+
+    private record Invite(UUID from, String fromName, int[] main, int[] extra, String banlist, long at) {}
     private static final class Game {
         final String id;
         final UUID[] players;
         final String[] names;
+        final int[][] main, extra;
+        final String banlist;
+        final Map<UUID, Integer> watchers = new LinkedHashMap<>(); // watcher -> side shown at the bottom
         final ExecutorService thread = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "duelhub-server-duel"); t.setDaemon(true); return t; });
+        final boolean[] rematch = new boolean[2];
         Duel duel;
         boolean over;
-        Game(String id, UUID[] p, String[] n) { this.id = id; this.players = p; this.names = n; }
+        int winner = -1, game = 1;
+        long overAt;
+        Game(String id, UUID[] p, String[] n, int[][] main, int[][] extra, String banlist) { this.id = id; this.players = p; this.names = n; this.main = main; this.extra = extra; this.banlist = banlist; }
     }
 
     private final Map<UUID, Invite> invites = new HashMap<>(); // target -> invite
-    private final Map<String, Game> games = new HashMap<>();
+    private final Map<String, Game> games = new LinkedHashMap<>();
     private final Map<UUID, String> playing = new HashMap<>();
+    private final Map<UUID, String> watching = new HashMap<>();
     private MinecraftServer server;
     private DataManager data;
 
@@ -71,15 +83,21 @@ public final class ServerDuels {
     }
 
     private static int[] ints(JsonArray a) { int[] r = new int[a == null ? 0 : Math.min(a.size(), 90)]; for (int i = 0; i < r.length; i++) r[i] = a.get(i).getAsInt(); return r; }
+    private ServerPlayer player(UUID u) { return server == null ? null : server.getPlayerList().getPlayer(u); }
 
-    /** A deck the server accepts: known cards, deck rules. */
-    private boolean legal(int[] main, int[] extra) {
+    /** Why a deck cannot be used (null = fine): deck rules, then the banlist. */
+    private String problem(int[] main, int[] extra, String banlist) {
         CardDb db = data().cards();
-        if (db == null) return false;
+        if (db == null) return "duelhub.net.notReady";
         DeckStore.Deck d = new DeckStore.Deck();
         for (int c : main) d.main.add(c);
         for (int c : extra) d.extra.add(c);
-        return DeckStore.problems(d, db).isEmpty();
+        if (!DeckStore.problems(d, db).isEmpty()) return "duelhub.net.badDeck";
+        if (banlist != null) {
+            List<Integer> all = new ArrayList<>(d.main); all.addAll(d.extra);
+            if (!Banlists.over(data().banlists().get(banlist), all, db).isEmpty()) return "duelhub.net.banned";
+        }
+        return null;
     }
 
     public void handle(ServerPlayer p, JsonObject m) {
@@ -87,33 +105,71 @@ public final class ServerDuels {
         UUID me = p.getUUID();
         switch (t) {
             case "challenge" -> {
+                freeIfOver(me);
                 if (data().state() != DataManager.State.READY) { notice(p, "duelhub.net.notReady"); return; }
-                ServerPlayer target = server.getPlayerList().getPlayer(UUID.fromString(m.get("target").getAsString()));
+                ServerPlayer target = player(UUID.fromString(m.get("target").getAsString()));
                 if (target == null || target == p) { notice(p, "duelhub.net.gone"); return; }
+                freeIfOver(target.getUUID());
                 if (playing.containsKey(target.getUUID())) { notice(p, "duelhub.net.busy", target.getGameProfile().getName()); return; }
+                String banlist = m.has("banlist") && !m.get("banlist").getAsString().isEmpty() ? m.get("banlist").getAsString() : null;
+                if (banlist != null && data().banlists().get(banlist) == null) banlist = null;
                 int[] main = ints(m.getAsJsonArray("main")), extra = ints(m.getAsJsonArray("extra"));
-                if (!legal(main, extra)) { notice(p, "duelhub.net.badDeck"); return; }
-                invites.put(target.getUUID(), new Invite(me, p.getGameProfile().getName(), main, extra, System.currentTimeMillis()));
+                String why = problem(main, extra, banlist);
+                if (why != null) { notice(p, why, banlist == null ? "" : banlist); return; }
+                invites.put(target.getUUID(), new Invite(me, p.getGameProfile().getName(), main, extra, banlist, System.currentTimeMillis()));
                 JsonObject inv = new JsonObject(); inv.addProperty("t", "invite"); inv.addProperty("from", me.toString()); inv.addProperty("fromName", p.getGameProfile().getName());
+                if (banlist != null) inv.addProperty("banlist", banlist);
                 DuelNet.send(target, inv);
                 notice(p, "duelhub.net.sent", target.getGameProfile().getName());
             }
             case "reply" -> {
                 Invite inv = invites.remove(me);
                 if (inv == null || System.currentTimeMillis() - inv.at() > 5 * 60_000) { notice(p, "duelhub.net.expired"); return; }
-                ServerPlayer from = server.getPlayerList().getPlayer(inv.from());
+                ServerPlayer from = player(inv.from());
                 if (from == null) { notice(p, "duelhub.net.gone"); return; }
                 if (!m.get("accept").getAsBoolean()) { notice(from, "duelhub.net.declined", p.getGameProfile().getName()); return; }
                 int[] main = ints(m.getAsJsonArray("main")), extra = ints(m.getAsJsonArray("extra"));
-                if (!legal(main, extra)) { notice(p, "duelhub.net.badDeck"); return; }
+                String why = problem(main, extra, inv.banlist());
+                if (why != null) { notice(p, why, inv.banlist() == null ? "" : inv.banlist()); invites.put(me, inv); return; } // pick another deck and accept again
+                freeIfOver(inv.from()); freeIfOver(me);
                 if (playing.containsKey(inv.from()) || playing.containsKey(me)) { notice(p, "duelhub.net.busy", inv.fromName()); return; }
-                start(from, p, new int[][]{inv.main(), main}, new int[][]{inv.extra(), extra});
+                Game g = new Game(UUID.randomUUID().toString().substring(0, 8), new UUID[]{inv.from(), me},
+                        new String[]{inv.fromName(), p.getGameProfile().getName()}, new int[][]{inv.main(), main}, new int[][]{inv.extra(), extra}, inv.banlist());
+                start(g, new SecureRandom().nextInt(2)); // coin toss
             }
+            case "list" -> {
+                JsonObject out = new JsonObject(); out.addProperty("t", "list");
+                JsonArray arr = new JsonArray();
+                for (Game g : games.values()) {
+                    if (g.over && System.currentTimeMillis() - g.overAt > 60_000) continue;
+                    JsonObject o = new JsonObject();
+                    o.addProperty("id", g.id); o.addProperty("a", g.names[0]); o.addProperty("b", g.names[1]);
+                    o.addProperty("turn", g.duel == null ? 0 : g.duel.turn); o.addProperty("game", g.game); o.addProperty("over", g.over);
+                    o.addProperty("watchers", g.watchers.size());
+                    if (g.banlist != null) o.addProperty("banlist", g.banlist);
+                    arr.add(o);
+                }
+                out.add("duels", arr);
+                DuelNet.send(p, out);
+            }
+            case "watch" -> {
+                Game g = games.get(m.get("id").getAsString());
+                if (g == null || playing.containsKey(me)) { notice(p, "duelhub.net.gone"); return; }
+                if (g.watchers.size() >= MAX_WATCHERS) { notice(p, "duelhub.net.full"); return; }
+                unwatch(me);
+                g.watchers.put(me, 0);
+                watching.put(me, g.id);
+                g.thread.execute(() -> publish(g, null));
+            }
+            case "watchSide" -> { Game g = gameWatched(me); if (g != null) { g.watchers.computeIfPresent(me, (k, v) -> 1 - v); g.thread.execute(() -> publish(g, null)); } }
+            case "unwatch" -> unwatch(me);
             default -> {
                 String id = playing.get(me);
                 Game g = id == null ? null : games.get(id);
-                if (g == null || g.over) return;
+                if (g == null) return;
                 int seat = g.players[0].equals(me) ? 0 : 1;
+                if (t.equals("rematch")) { rematch(g, seat); return; }
+                if (g.over) return;
                 switch (t) {
                     case "answer" -> step(g, d -> d.respond(seat, Resp.raw(Base64.getDecoder().decode(m.get("bytes").getAsString()))));
                     case "places" -> {
@@ -132,25 +188,44 @@ public final class ServerDuels {
         }
     }
 
-    private void start(ServerPlayer a, ServerPlayer b, int[][] main, int[][] extra) {
-        String id = UUID.randomUUID().toString().substring(0, 8);
-        Game g = new Game(id, new UUID[]{a.getUUID(), b.getUUID()}, new String[]{a.getGameProfile().getName(), b.getGameProfile().getName()});
-        games.put(id, g); playing.put(a.getUUID(), id); playing.put(b.getUUID(), id);
+    /** A finished room (no rematch) does not keep its players from new duels. */
+    private void freeIfOver(UUID u) { String id = playing.get(u); Game g = id == null ? null : games.get(id); if (g != null && g.over) close(g); }
+
+    private Game gameWatched(UUID u) { String id = watching.get(u); return id == null ? null : games.get(id); }
+    private void unwatch(UUID u) { Game g = gameWatched(u); if (g != null) g.watchers.remove(u); watching.remove(u); }
+
+    private void start(Game g, int firstPlayer) {
+        games.put(g.id, g);
+        playing.put(g.players[0], g.id); playing.put(g.players[1], g.id);
+        g.over = false; g.winner = -1; g.rematch[0] = g.rematch[1] = false;
         Duel.Config cfg = new Duel.Config();
-        cfg.main = main; cfg.extra = extra; cfg.bot = new boolean[]{false, false};
-        cfg.firstPlayer = new SecureRandom().nextInt(2); // coin toss
+        cfg.main = g.main; cfg.extra = g.extra; cfg.bot = new boolean[]{false, false};
+        cfg.firstPlayer = firstPlayer;
         cfg.names = g.names;
         g.thread.execute(() -> {
             try {
+                if (g.duel != null) g.duel.close();
                 OcgNative.Lib lib = OcgNative.load(data().dir());
                 g.duel = new Duel(lib, data().cards(), new ScriptDir(data().scriptsDir()), cfg);
                 g.duel.start();
                 publish(g, null);
             } catch (Throwable e) {
                 DuelHub.LOG.error("Duel Hub: server duel could not start", e);
-                server.execute(() -> { for (UUID u : g.players) { ServerPlayer p = server.getPlayerList().getPlayer(u); if (p != null) notice(p, "duelhub.net.failed", String.valueOf(e.getMessage())); } end(g); });
+                server.execute(() -> { for (UUID u : g.players) { ServerPlayer p = player(u); if (p != null) notice(p, "duelhub.net.failed", String.valueOf(e.getMessage())); } close(g); });
             }
         });
+    }
+
+    /** Both players asked: the same decks again, the loser goes first. */
+    private void rematch(Game g, int seat) {
+        if (!g.over) return;
+        ServerPlayer other = player(g.players[1 - seat]);
+        if (other == null) { ServerPlayer me = player(g.players[seat]); if (me != null) notice(me, "duelhub.net.gone"); return; }
+        g.rematch[seat] = true;
+        if (g.rematch[0] && g.rematch[1]) {
+            g.game++;
+            start(g, g.winner == 0 || g.winner == 1 ? 1 - g.winner : 0);
+        } else notice(other, "duelhub.net.rematchAsked", g.names[seat]);
     }
 
     private interface Step { void run(Duel d); }
@@ -163,47 +238,80 @@ public final class ServerDuels {
         });
     }
 
-    /** Sends each player the table from their side (made on the duel's thread, sent on the server thread). */
+    /** Sends each player the table from their side, and each watcher theirs (made on the duel's thread, sent on the server thread). */
     private void publish(Game g, String error) {
         Duel d = g.duel;
-        String[] json = new String[2];
-        for (int s = 0; s < 2; s++) json[s] = DuelNet.GSON.toJson(DuelSession.build(d, s, false, -1, 0, error));
+        String[] json = new String[2], watch = new String[2];
+        for (int s = 0; s < 2; s++) {
+            json[s] = DuelNet.GSON.toJson(DuelSession.build(d, s, false, false, -1, 0, error));
+            watch[s] = DuelNet.GSON.toJson(DuelSession.build(d, s, false, true, -1, 0, null));
+        }
         ReplayData replay = d.winner >= 0 ? d.replayData() : null;
+        int winner = d.winner;
         server.execute(() -> {
+            boolean ended = replay != null && !g.over;
+            if (ended) { g.over = true; g.overAt = System.currentTimeMillis(); g.winner = winner; }
             for (int s = 0; s < 2; s++) {
-                ServerPlayer p = server.getPlayerList().getPlayer(g.players[s]);
+                ServerPlayer p = player(g.players[s]);
                 if (p == null) continue;
-                JsonObject m = new JsonObject(); m.addProperty("t", "state"); m.addProperty("id", g.id); m.addProperty("seat", s);
-                m.addProperty("opponent", g.names[1 - s]);
-                m.add("snapshot", DuelNet.GSON.fromJson(json[s], JsonObject.class));
-                if (replay != null) { replay.mySeat = s; replay.opponent = g.names[1 - s]; m.add("replay", DuelNet.GSON.toJsonTree(replay)); }
+                JsonObject m = state(g, s, json[s]);
+                m.addProperty("rematch", g.rematch[1 - s]);
+                if (ended) { replay.mySeat = s; replay.opponent = g.names[1 - s]; m.add("replay", DuelNet.GSON.toJsonTree(replay)); }
                 DuelNet.send(p, m);
             }
-            if (replay != null) end(g);
+            for (var w : g.watchers.entrySet()) {
+                ServerPlayer p = player(w.getKey());
+                if (p == null) continue;
+                JsonObject m = state(g, w.getValue(), watch[w.getValue()]);
+                m.addProperty("watch", true);
+                DuelNet.send(p, m);
+            }
         });
     }
 
-    private void end(Game g) {
+    private JsonObject state(Game g, int seat, String snapshot) {
+        JsonObject m = new JsonObject(); m.addProperty("t", "state"); m.addProperty("id", g.id + "#" + g.game); m.addProperty("seat", seat);
+        m.addProperty("opponent", g.names[1 - seat]);
+        if (g.banlist != null) m.addProperty("banlist", g.banlist);
+        m.add("snapshot", DuelNet.GSON.fromJson(snapshot, JsonObject.class));
+        return m;
+    }
+
+    private void close(Game g) {
         g.over = true;
         games.remove(g.id);
         for (UUID u : g.players) playing.remove(u, g.id);
+        for (UUID u : g.watchers.keySet()) watching.remove(u, g.id);
         g.thread.execute(() -> { if (g.duel != null) g.duel.close(); });
         g.thread.shutdown();
     }
 
-    /** Leaving the server gives up the running duel. */
+    /** Leaving the server gives up the running duel (and ends the room). */
     public void left(ServerPlayer p) {
-        invites.remove(p.getUUID());
-        String id = playing.get(p.getUUID());
+        UUID u = p.getUUID();
+        invites.remove(u);
+        unwatch(u);
+        String id = playing.get(u);
         Game g = id == null ? null : games.get(id);
-        if (g != null && !g.over) { int seat = g.players[0].equals(p.getUUID()) ? 0 : 1; step(g, d -> d.forfeit(seat)); }
+        if (g == null) return;
+        int seat = g.players[0].equals(u) ? 0 : 1;
+        if (!g.over) step(g, d -> d.forfeit(seat));
+        g.thread.execute(() -> server.execute(() -> {
+            ServerPlayer other = player(g.players[1 - seat]);
+            if (other != null) notice(other, "duelhub.net.left", g.names[seat]);
+            close(g);
+        }));
+    }
+
+    /** Closes rooms whose duel ended long ago (nobody asked for a rematch). */
+    public void tick() {
+        long now = System.currentTimeMillis();
+        for (Game g : new ArrayList<>(games.values())) if (g.over && now - g.overAt > 10 * 60_000) close(g);
     }
 
     public void stopAll() {
-        for (Game g : new ArrayList<>(games.values())) end(g);
-        invites.clear();
+        for (Game g : new ArrayList<>(games.values())) close(g);
+        invites.clear(); watching.clear();
         server = null;
     }
-
-    public List<String> runningIds() { return new ArrayList<>(games.keySet()); }
 }

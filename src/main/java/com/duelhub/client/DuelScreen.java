@@ -133,7 +133,7 @@ public class DuelScreen extends Screen {
             for (Duel.Event e : s.feed()) if (e.n() > fxSeen) { if (!jump) fxQueue.add(e); fxSeen = e.n(); }
             lastPos = s.replayPos();
             if (snap == null) { fxQueue.clear(); } // the opening draws need no show
-            if (!recorded && s.winner() >= 0 && session.finished() != null) record(s);
+            if (!recorded && s.winner() >= 0 && session.finished() != null && !(session instanceof RemoteSession rw && rw.watch)) record(s);
             if (s.prompt() != pickFor) { picked.clear(); placePicks.clear(); pickFor = s.prompt(); menuCard = null; }
             snap = s;
         }
@@ -588,6 +588,17 @@ public class DuelScreen extends Screen {
 
     private void drawEnd(GuiGraphics g, DuelSession.Snapshot s) {
         if (s.replayPos() >= 0) return; // a replay just shows the end
+        if (session instanceof RemoteSession rs) {
+            String t = rs.watch ? (s.winner() == 2 ? Component.translatable("duelhub.end.draw").getString() : Component.translatable("duelhub.net.wins", s.players()[s.winner() == 0 ? 0 : 1].name()).getString())
+                    : s.winner() == 2 ? Component.translatable("duelhub.end.draw").getString() : s.winner() == 0 ? Component.translatable("duelhub.end.win").getString() : Component.translatable("duelhub.end.lose").getString();
+            int[] p = panel(g, t, rs.watch ? 1 : 3);
+            if (!rs.watch) {
+                button(g, p[0], p[1], p[2], 16, Component.translatable(rs.rematchSent() ? "duelhub.net.rematchWaiting" : rs.rematchAsked ? "duelhub.net.rematchAccept" : "duelhub.net.rematch").getString(), rs::rematch);
+                button(g, p[0], p[1] + 18, p[2], 16, Component.translatable("duelhub.end.replay").getString(), () -> { com.duelhub.engine.ReplayData r = session.finished(); if (r != null) minecraft.setScreen(new DuelScreen(r)); });
+                button(g, p[0], p[1] + 36, p[2], 16, Component.translatable("duelhub.ui.leave").getString(), () -> minecraft.setScreen(new DuelMenuScreen()));
+            } else button(g, p[0], p[1], p[2], 16, Component.translatable("duelhub.ui.leave").getString(), () -> { rs.unwatch(); minecraft.setScreen(new DuelMenuScreen()); });
+            return;
+        }
         String t = s.winner() == 2 ? Component.translatable("duelhub.end.draw").getString() : s.winner() == 0 ? Component.translatable("duelhub.end.win").getString() : Component.translatable("duelhub.end.lose").getString();
         int[] p = panel(g, t, 2);
         button(g, p[0], p[1], p[2], 16, Component.translatable("duelhub.end.again").getString(), () -> minecraft.setScreen(new DuelMenuScreen()));
@@ -603,7 +614,17 @@ public class DuelScreen extends Screen {
     private void drawTopButtons(GuiGraphics g) {
         button(g, width - 168, 4, 52, 14, Strings.thai ? "ไทย" : "EN", () -> { Strings.thai = !Strings.thai; int c = previewCode; previewCode = -1; showPreview(c); });
         button(g, width - 112, 4, 52, 14, Component.translatable("duelhub.ui.log").getString(), () -> showLog = !showLog);
-        button(g, width - 56, 4, 52, 14, Component.translatable("duelhub.ui.leave").getString(), () -> { if (online && snap != null && snap.winner() < 0) session.concede(); minecraft.setScreen(isReplayScreen() ? new HistoryScreen() : new DuelMenuScreen()); });
+        boolean watcher = session instanceof RemoteSession rs && rs.watch;
+        button(g, width - 56, 4, 52, 14, Component.translatable(watcher ? "duelhub.net.stopWatching" : "duelhub.ui.leave").getString(), () -> {
+            if (watcher) ((RemoteSession) session).unwatch();
+            else if (online && snap != null && snap.winner() < 0) session.concede();
+            minecraft.setScreen(isReplayScreen() ? new HistoryScreen() : new DuelMenuScreen());
+        });
+        if (watcher) {
+            button(g, width - 224, 4, 52, 14, "⇅", ((RemoteSession) session)::watchSide);
+            g.drawString(font, Component.translatable("duelhub.net.watching"), boardX, 2, GOLD, false);
+        }
+        if (session instanceof RemoteSession rs2 && rs2.banlist != null) g.drawString(font, Component.translatable("duelhub.net.banlistTag", rs2.banlist), boardX + colW * 4, 2, MUTED, false);
     }
 
     // ---------------------------------------------------------------- preview

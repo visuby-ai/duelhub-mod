@@ -44,6 +44,7 @@ public final class DataManager {
     private volatile CardDb cards;
     private volatile Strings strings;
     private volatile int thaiCards;
+    private volatile Banlists banlists;
 
     public DataManager(Path gameDir) {
         this.dir = gameDir.resolve("duelhub");
@@ -60,6 +61,8 @@ public final class DataManager {
     public Strings strings() { return strings; }
     /** How many cards have Thai text (0 = no Thai file). */
     public int thaiCards() { return thaiCards; }
+    /** TCG / OCG lists (empty until downloaded). */
+    public Banlists banlists() { return banlists == null ? Banlists.load(dir) : banlists; }
 
     /** Settings in <game>/duelhub/config.properties (thaiUrl = where to download th-cards.json.gz). */
     public String config(String key) {
@@ -80,6 +83,8 @@ public final class DataManager {
                 thaiCards = db.attachThai(ThaiText.loadCards(dir));
                 cards = db;
                 strings = Strings.load(dir.resolve("strings.conf"));
+                if (!Files.exists(dir.resolve("banlists"))) { try { Banlists.download(dir); } catch (IOException e) { DuelHub.LOG.warn("banlists not downloaded: {}", e.toString()); } }
+                banlists = Banlists.load(dir);
                 state = State.READY;
             } catch (Exception e) { fail(e); }
         });
@@ -100,6 +105,7 @@ public final class DataManager {
                 } catch (IOException listFailed) { DuelHub.LOG.warn("card set list unavailable: {}", listFailed.toString()); }
                 for (String f : cdbs) download(CDB_RAW + f, tmp.resolve(f));
                 step = "strings"; download(STRINGS, tmp.resolve("strings.conf"));
+                try { Banlists.download(dir); } catch (IOException e) { DuelHub.LOG.warn("banlists not downloaded: {}", e.toString()); }
                 String thaiUrl = config("thaiUrl");
                 if (thaiUrl != null) { // optional: the Thai card texts, from wherever the player keeps them
                     step = "thai";

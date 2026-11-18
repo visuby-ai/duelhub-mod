@@ -22,6 +22,7 @@ public final class DuelHub {
         modBus.addListener(DuelNet::register);
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ServerDuels.get().attach(e.getServer()));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> ServerDuels.get().stopAll());
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> { if (e.getServer().getTickCount() % 200 == 0) ServerDuels.get().tick(); });
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer p) ServerDuels.get().left(p); });
     }
 }

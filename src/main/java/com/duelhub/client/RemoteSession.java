@@ -18,12 +18,21 @@ public final class RemoteSession implements Session {
     private volatile DuelSession.Snapshot snapshot;
     private volatile ReplayData finished;
     private volatile long sentAt;
+    /** Watching someone else's duel (no answers). */
+    public volatile boolean watch;
+    /** The other player asked for a rematch. */
+    public volatile boolean rematchAsked;
+    public volatile String banlist;
+    private boolean rematchSent;
 
     RemoteSession(String id, String opponent) { this.id = id; this.opponent = opponent; }
 
     void update(JsonObject m) {
         snapshot = DuelNet.GSON.fromJson(m.get("snapshot"), DuelSession.Snapshot.class);
         if (m.has("replay")) finished = DuelNet.GSON.fromJson(m.get("replay"), ReplayData.class);
+        watch = m.has("watch") && m.get("watch").getAsBoolean();
+        rematchAsked = m.has("rematch") && m.get("rematch").getAsBoolean();
+        banlist = m.has("banlist") ? m.get("banlist").getAsString() : null;
         sentAt = 0;
     }
 
@@ -49,5 +58,9 @@ public final class RemoteSession implements Session {
     @Override public void auto() { if (!busy()) send("auto", new JsonObject()); }
     @Override public void undo() { if (!busy()) send("undo", new JsonObject()); }
     @Override public void concede() { send("concede", new JsonObject()); }
+    public void rematch() { if (!rematchSent) { rematchSent = true; send("rematch", new JsonObject()); sentAt = 0; } }
+    public boolean rematchSent() { return rematchSent; }
+    public void watchSide() { send("watchSide", new JsonObject()); sentAt = 0; }
+    public void unwatch() { send("unwatch", new JsonObject()); sentAt = 0; }
     @Override public void close() {}
 }

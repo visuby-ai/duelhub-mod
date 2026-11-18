@@ -105,11 +105,14 @@ public final class DuelSession implements Session {
      * (unless {@code reveal}, for replays); seats in the result are swapped so that the bottom player is 0.
      * Only the bottom player sees their question.
      */
-    public static Snapshot build(Duel d, int bottom, boolean reveal, int replayPos, int replayTotal, String error) {
+    public static Snapshot build(Duel d, int bottom, boolean reveal, int replayPos, int replayTotal, String error) { return build(d, bottom, reveal, false, replayPos, replayTotal, error); }
+
+    /** watcher: someone watching a duel between players — both hands hidden, no questions. */
+    public static Snapshot build(Duel d, int bottom, boolean reveal, boolean watcher, int replayPos, int replayTotal, String error) {
         Side[] sides = new Side[2];
         for (int v = 0; v < 2; v++) {
             int s = v == 0 ? bottom : 1 - bottom;
-            boolean own = reveal || s == bottom;
+            boolean own = reveal || (!watcher && s == bottom);
             sides[v] = new Side(d.config().names[s], d.lp[s],
                     views(d, s, Ocg.HAND, own, v), array(views(d, s, Ocg.MZONE, own, v), 7), array(views(d, s, Ocg.SZONE, own, v), 8),
                     views(d, s, Ocg.GRAVE, true, v), views(d, s, Ocg.REMOVED, own, v), own ? views(d, s, Ocg.EXTRA, true, v) : List.of(),
@@ -123,12 +126,12 @@ public final class DuelSession implements Session {
         }
         boolean rp = replayPos >= 0;
         Msg p = d.prompt;
-        boolean mine = !rp && p != null && d.promptSeat == bottom && d.winner < 0;
+        boolean mine = !rp && !watcher && p != null && d.promptSeat == bottom && d.winner < 0;
         return new Snapshot(d.version + (rp ? replayPos * 100000 + bottom * 7 : 0), sides, d.turn, bottom == 1 ? 1 - d.turnPlayer : d.turnPlayer, d.phase,
                 d.winner < 0 || d.winner == 2 || bottom == 0 ? d.winner : 1 - d.winner,
                 chain, List.copyOf(d.log.subList(0, Math.min(60, d.log.size()))), feed,
                 mine ? p : null, mine, mine && d.retry, mine ? d.selectHint : 0, error, d.team(bottom),
-                !rp && d.canUndo(bottom), replayPos, replayTotal);
+                !rp && !watcher && d.canUndo(bottom), replayPos, replayTotal);
     }
     private static Msg.Loc flip(Msg.Loc l) { return l == null ? null : new Msg.Loc(1 - l.controller(), l.location(), l.sequence(), l.position()); }
 

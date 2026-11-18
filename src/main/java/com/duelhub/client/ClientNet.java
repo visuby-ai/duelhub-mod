@@ -15,18 +15,26 @@ public final class ClientNet {
     private ClientNet() {}
 
     private static RemoteSession current;
+    /** Duels running on this server (for watching), newest answer from the server. */
+    public static volatile List<JsonObject> duels = List.of();
+    private static long listAskedAt;
 
     public static void install() { DuelNet.clientHandler = ClientNet::handle; }
 
     private static void handle(JsonObject m) {
         Minecraft mc = Minecraft.getInstance();
         switch (m.get("t").getAsString()) {
-            case "invite" -> mc.setScreen(new InviteScreen(UUID.fromString(m.get("from").getAsString()), m.get("fromName").getAsString()));
+            case "invite" -> mc.setScreen(new InviteScreen(UUID.fromString(m.get("from").getAsString()), m.get("fromName").getAsString()).banlist(m.has("banlist") ? m.get("banlist").getAsString() : null));
             case "notice" -> {
                 JsonArray a = m.getAsJsonArray("args");
                 Object[] args = new Object[a == null ? 0 : a.size()];
                 for (int i = 0; i < args.length; i++) args[i] = a.get(i).getAsString();
                 if (mc.player != null) mc.player.displayClientMessage(Component.translatable(m.get("key").getAsString(), args), false);
+            }
+            case "list" -> {
+                List<JsonObject> l = new java.util.ArrayList<>();
+                for (var e : m.getAsJsonArray("duels")) l.add(e.getAsJsonObject());
+                duels = l;
             }
             case "state" -> {
                 String id = m.get("id").getAsString();
@@ -38,8 +46,20 @@ public final class ClientNet {
         }
     }
 
-    public static void challenge(UUID target, int[] main, int[] extra) {
+    private static void send(JsonObject m) { PacketDistributor.sendToServer(new DuelNet.ToServer(DuelNet.GSON.toJson(m))); }
+
+    /** Asks the server for its running duels (at most every 3 seconds). */
+    public static void askList() {
+        if (Minecraft.getInstance().getConnection() == null || System.currentTimeMillis() - listAskedAt < 3000) return;
+        listAskedAt = System.currentTimeMillis();
+        JsonObject m = new JsonObject(); m.addProperty("t", "list"); send(m);
+    }
+
+    public static void watch(String id) { JsonObject m = new JsonObject(); m.addProperty("t", "watch"); m.addProperty("id", id.contains("#") ? id.substring(0, id.indexOf('#')) : id); send(m); }
+
+    public static void challenge(UUID target, int[] main, int[] extra, String banlist) {
         JsonObject m = new JsonObject(); m.addProperty("t", "challenge"); m.addProperty("target", target.toString());
+        if (banlist != null) m.addProperty("banlist", banlist);
         m.add("main", DuelNet.GSON.toJsonTree(main)); m.add("extra", DuelNet.GSON.toJsonTree(extra));
         PacketDistributor.sendToServer(new DuelNet.ToServer(DuelNet.GSON.toJson(m)));
     }
