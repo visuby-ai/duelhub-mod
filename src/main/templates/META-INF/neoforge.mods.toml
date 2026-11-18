@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL=""
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="Duel Hub"
+description='''
+A card duel table for Minecraft, running the open-source EDOPro rules engine (ygopro-core).
+No card data or card pictures are included: on first use the mod asks before downloading them
+from Project Ignis (card scripts and database) and YGOPRODeck (card pictures).
+Not affiliated with or endorsed by Konami.
+'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["GGG", "P P", "P P"],
+  "key": { "G": { "item": "minecraft:green_wool" }, "P": { "tag": "minecraft:planks" } },
+  "result": { "id": "duelhub:duel_table", "count": 1 }
+}

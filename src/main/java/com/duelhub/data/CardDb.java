@@ -1,0 +1,73 @@
+package com.duelhub.data;
+
+import com.duelhub.engine.Ocg;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/** Card data from the downloaded cards.cdb (and newer release-*.cdb files), read once. */
+public final class CardDb {
+    public static final class Card {
+        public int code, alias, type, levelRaw, attribute, atk, def;
+        public long race, setcode;
+        public String name = "", desc = "";
+        public String[] strings = new String[16];
+        public int level() { return levelRaw & 0xff; }
+        public int lscale() { return (levelRaw >> 24) & 0xff; }
+        public int rscale() { return (levelRaw >> 16) & 0xff; }
+        public boolean isMonster() { return (type & Ocg.TYPE_MONSTER) != 0; }
+        public boolean isExtra() { return (type & (Ocg.TYPE_FUSION | Ocg.TYPE_SYNCHRO | Ocg.TYPE_XYZ | Ocg.TYPE_LINK)) != 0; }
+        public int linkMarker() { return (type & Ocg.TYPE_LINK) != 0 ? def : 0; }
+        /** The picture to show: alternate artworks share their original's text, pictures are per passcode. */
+        public int art() { return code; }
+    }
+
+    private final Map<Integer, Card> cards = new HashMap<>();
+    private final Map<String, Integer> byName = new HashMap<>();
+
+    public static CardDb load(Path dir) throws IOException {
+        CardDb db = new CardDb();
+        List<Path> files = new ArrayList<>();
+        files.add(dir.resolve("cards.cdb"));
+        try (Stream<Path> s = Files.list(dir)) {
+            s.filter(p -> p.getFileName().toString().matches("(release|prerelease)-.*\\.cdb") && !p.getFileName().toString().contains("rush")).sorted().forEach(files::add);
+        }
+        for (Path f : files) if (Files.exists(f)) db.read(f);
+        if (db.cards.isEmpty()) throw new IOException("no cards in " + dir);
+        return db;
+    }
+
+    private void read(Path file) throws IOException {
+        SqliteReader r = new SqliteReader(file);
+        Map<Long, SqliteReader.Row> texts = new HashMap<>();
+        r.forEachRow("texts", row -> texts.put(row.num(0), row));
+        // datas: id, ot, alias, setcode, type, atk, def, level, race, attribute, category
+        r.forEachRow("datas", row -> {
+            int code = (int) row.num(0);
+            if (cards.containsKey(code)) return; // the main database wins over newer set files
+            Card c = new Card();
+            c.code = code; c.alias = (int) row.num(2); c.setcode = row.num(3); c.type = (int) row.num(4);
+            c.atk = (int) row.num(5); c.def = (int) row.num(6); c.levelRaw = (int) row.num(7); c.race = row.num(8); c.attribute = (int) row.num(9);
+            SqliteReader.Row t = texts.get((long) code);
+            if (t != null) { c.name = t.text(1); c.desc = t.text(2); for (int i = 0; i < 16; i++) c.strings[i] = t.text(3 + i); }
+            cards.put(code, c);
+            if (!c.name.isEmpty()) { Integer old = byName.get(c.name); if (old == null || (cards.get(old).alias != 0 && c.alias == 0)) byName.put(c.name, code); }
+        });
+    }
+
+    public Card get(int code) { return cards.get(code); }
+    public boolean has(int code) { return cards.containsKey(code); }
+    public String name(int code) { Card c = cards.get(code); return c == null || c.name.isEmpty() ? "#" + code : c.name; }
+    /** The original printing of a card name (for bot decks written by name). */
+    public Integer byName(String name) { return byName.get(name); }
+    public Collection<Card> all() { return Collections.unmodifiableCollection(cards.values()); }
+    public int size() { return cards.size(); }
+}
