@@ -72,14 +72,18 @@ public abstract class HubScreen extends Screen {
 
     private void tabs(GuiGraphics g) {
         g.fill(0, 0, width, 20, 0xFF101317);
-        g.drawString(font, "DUEL HUB", 6, 6, GOLD, false);
-        int x = 64;
+        int all = 0;
+        for (Tab t : Tab.values()) all += font.width(Component.translatable(t.key).getString()) + 12;
+        boolean roomy = all + 64 + 40 <= width;
+        int pad = all + 40 <= width ? 12 : 6;
+        if (roomy) g.drawString(font, "DUEL HUB", 6, 6, GOLD, false);
+        int x = roomy ? 64 : 2;
         for (Tab t : Tab.values()) {
             String label = Component.translatable(t.key).getString();
-            int w = font.width(label) + 12;
+            int w = font.width(label) + pad;
             boolean on = t == tab;
             if (on) g.fill(x + 4, 18, x + w - 4, 20, GOLD);
-            g.drawString(font, label, x + 6, 6, on ? TEXT : MUTED, false);
+            g.drawString(font, label, x + pad / 2, 6, on ? TEXT : MUTED, false);
             if (!on) hits.add(new Hit(x, 0, w, 20, () -> minecraft.setScreen(t.make.get()), null, 0));
             x += w;
         }

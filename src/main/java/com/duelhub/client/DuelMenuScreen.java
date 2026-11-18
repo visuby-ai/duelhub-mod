@@ -66,17 +66,17 @@ public class DuelMenuScreen extends HubScreen {
     private void ready(GuiGraphics g, int cx, int y) {
         loadChoices();
         DataManager d = ClientData.data();
-        g.drawCenteredString(font, Component.translatable("duelhub.menu.cards", d.cards().size()) + (d.thaiCards() > 0 ? " · " + Component.translatable("duelhub.menu.thai", d.thaiCards()).getString() : ""), cx, y + 14, MUTED);
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.cards", d.cards().size()).getString() + (d.thaiCards() > 0 ? " · " + Component.translatable("duelhub.menu.thai", d.thaiCards()).getString() : ""), cx, y + 14, MUTED);
         if (mine.isEmpty() || ai.isEmpty()) { g.drawCenteredString(font, Component.translatable("duelhub.menu.noDecks"), cx, y + 40, RED); return; }
         if (toss > 0) { coin(g, cx, y + 40); return; }
-        int by = y + 34;
+        int by = y + 28;
         choice(g, cx, by, "duelhub.menu.yourDeck", mine.get(lastMine).name(), () -> lastMine = (lastMine + 1) % mine.size(), () -> lastMine = Math.floorMod(lastMine - 1, mine.size()));
-        choice(g, cx, by + 24, "duelhub.menu.botDeck", ai.get(lastOpp).name(), () -> lastOpp = (lastOpp + 1) % ai.size(), () -> lastOpp = Math.floorMod(lastOpp - 1, ai.size()));
-        choice(g, cx, by + 48, "duelhub.menu.level", Component.translatable("duelhub.level." + LEVELS[lastLevel]).getString(), () -> lastLevel = (lastLevel + 1) % 3, () -> lastLevel = Math.floorMod(lastLevel - 1, 3));
-        button(g, cx - 100, by + 80, 200, 20, Component.translatable("duelhub.menu.start").getString(), () -> { toss = 1; });
-        g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, by + 104, MUTED);
-        button(g, cx - 100, by + 120, 98, 18, Component.translatable("duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
-        button(g, cx + 2, by + 120, 98, 18, Component.translatable("duelhub.tab.decks").getString(), () -> minecraft.setScreen(new DeckScreen()));
+        choice(g, cx, by + 22, "duelhub.menu.botDeck", ai.get(lastOpp).name(), () -> lastOpp = (lastOpp + 1) % ai.size(), () -> lastOpp = Math.floorMod(lastOpp - 1, ai.size()));
+        choice(g, cx, by + 44, "duelhub.menu.level", Component.translatable("duelhub.level." + LEVELS[lastLevel]).getString(), () -> lastLevel = (lastLevel + 1) % 3, () -> lastLevel = Math.floorMod(lastLevel - 1, 3));
+        button(g, cx - 100, by + 70, 200, 20, Component.translatable("duelhub.menu.start").getString(), () -> { toss = 1; });
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, by + 93, MUTED);
+        button(g, cx - 100, by + 104, 98, 16, Component.translatable("duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
+        button(g, cx + 2, by + 104, 98, 16, Component.translatable("duelhub.tab.decks").getString(), () -> minecraft.setScreen(new DeckScreen()));
     }
 
     private void choice(GuiGraphics g, int cx, int y, String key, String value, Runnable next, Runnable prev) {

@@ -35,13 +35,13 @@ public class DeckScreen extends HubScreen {
             if (d == null && !store().all().isEmpty()) d = store().all().get(0);
             deck = d == null ? new DeckStore.Deck() : d.copy();
         }
-        int pw = Math.max(120, width / 5), mid = pw + 10;
-        name = addRenderableWidget(new EditBox(font, mid + 14, TOP + 4, 120, 16, Component.translatable("duelhub.deck.name")));
+        int pw = Math.max(90, width / 6), mid = pw + 8, half = (width - mid) / 2;
+        name = addRenderableWidget(new EditBox(font, mid + 14, TOP + 3, Math.max(40, half - 34), 16, Component.translatable("duelhub.deck.name")));
         name.setValue(deck.name);
         name.setMaxLength(40);
         name.setResponder(s -> { if (!s.equals(deck.name)) { deck.name = s; unsaved = true; } });
-        int sx = mid + (width - mid) / 2 + 6;
-        search = addRenderableWidget(new EditBox(font, sx, TOP + 4, Math.min(160, width - sx - 80), 16, Component.translatable("duelhub.db.search")));
+        int sx = mid + half + 6;
+        search = addRenderableWidget(new EditBox(font, sx, TOP + 3, Math.max(40, width - sx - 6), 16, Component.translatable("duelhub.db.search")));
         search.setHint(Component.translatable("duelhub.db.search"));
         search.setValue(DatabaseScreen.lastQuery);
         search.setResponder(s -> { DatabaseScreen.lastQuery = s; typedAt = System.currentTimeMillis(); dirty = true; });
@@ -85,12 +85,12 @@ public class DeckScreen extends HubScreen {
     @Override
     protected void renderTab(GuiGraphics g, int mx, int my, float pt) {
         if (dirty && System.currentTimeMillis() - typedAt > 150) refresh();
-        int pw = Math.max(120, width / 5), mid = pw + 10, half = (width - mid) / 2;
+        int pw = Math.max(90, width / 6), mid = pw + 8, half = (width - mid) / 2;
         preview(g, 4, TOP + 4, pw, height - TOP - 8);
         // ---- deck side
         button(g, mid, TOP + 4, 12, 16, "<", () -> switchDeck(-1));
-        button(g, mid + 136, TOP + 4, 12, 16, ">", () -> switchDeck(1));
-        int bx = mid, by = TOP + 24, bw = Math.max(40, (half - 16) / 5);
+        button(g, mid + half - 18, TOP + 3, 12, 16, ">", () -> switchDeck(1));
+        int bx = mid, by = TOP + 23, bw = (half - 16) / 5;
         button(g, bx, by, bw, 14, Component.translatable("duelhub.deck.new").getString(), () -> { deck = new DeckStore.Deck(); name.setValue(deck.name); unsaved = true; });
         button(g, bx + bw + 2, by, bw, 14, Component.translatable("duelhub.deck.save").getString(), () -> { store().put(deck); lastDeckId = deck.id; unsaved = false; say("duelhub.deck.saved", GLOW); });
         button(g, bx + 2 * (bw + 2), by, bw, 14, Component.translatable("duelhub.deck.import").getString(), this::importClipboard);
@@ -101,14 +101,14 @@ public class DeckScreen extends HubScreen {
         g.drawString(font, clip((unsaved ? "* " : "") + status, half - 4), mid, by + 18, problems.isEmpty() ? GLOW : RED, false);
         if (!message.isEmpty()) g.drawString(font, clip(message, half - 4), mid, by + 29, messageColor, false);
         // the deck: Main, Extra, Side in one scrolling list with headings
-        int dy = by + 42, dh = height - dy - 6;
+        int dy = by + 52, dh = height - dy - 6;
         List<Integer> list = new ArrayList<>();
         List<Integer> main = sorted(deck.main), extra = sorted(deck.extra), side = sorted(deck.side);
         list.addAll(main); list.addAll(extra); list.addAll(side);
         int[] mark = new int[list.size()];
         for (int i = main.size(); i < main.size() + extra.size(); i++) mark[i] = 0xFF8A7BD3;
         for (int i = main.size() + extra.size(); i < list.size(); i++) mark[i] = 0xFF46607F;
-        g.drawString(font, Component.translatable("duelhub.deck.counts", deck.main.size(), deck.extra.size(), deck.side.size()), mid, dy - 10 + 0, MUTED, false);
+        g.drawString(font, clip(Component.translatable("duelhub.deck.counts", deck.main.size(), deck.extra.size(), deck.side.size()).getString(), half - 6), mid, dy - 10, MUTED, false);
         rowsDeck = grid(g, list, mid, dy, half - 6, dh, 26, scrollDeck, i -> {
             int code = list.get(i);
             if (i < main.size()) deck.main.remove((Integer) code); else if (i < main.size() + extra.size()) deck.extra.remove((Integer) code); else deck.side.remove((Integer) code);
@@ -117,9 +117,9 @@ public class DeckScreen extends HubScreen {
         // ---- search side
         int sx = mid + half + 6, sw = width - sx - 6;
         String kind = Component.translatable("duelhub.db.kind." + DatabaseScreen.lastKind.name().toLowerCase()).getString();
-        button(g, sx + Math.min(160, sw - 80) + 4, TOP + 4, 70, 16, kind, () -> { DatabaseScreen.lastKind = CardSearch.Kind.values()[(DatabaseScreen.lastKind.ordinal() + 1) % 5]; dirty = true; });
-        g.drawString(font, Component.translatable("duelhub.deck.addHint"), sx, TOP + 24, MUTED, false);
-        rowsResults = grid(g, results, sx, TOP + 36, sw, height - TOP - 42, 30, scrollResults, i -> add(results.get(i), hasShiftDown()), i -> add(results.get(i), true), null);
+        button(g, sx, TOP + 23, Math.min(90, sw), 14, kind, () -> { DatabaseScreen.lastKind = CardSearch.Kind.values()[(DatabaseScreen.lastKind.ordinal() + 1) % 5]; dirty = true; });
+        g.drawString(font, clip(Component.translatable("duelhub.deck.addHint").getString(), sw), sx, TOP + 40, MUTED, false);
+        rowsResults = grid(g, results, sx, TOP + 52, sw, height - TOP - 58, 30, scrollResults, i -> add(results.get(i), hasShiftDown()), i -> add(results.get(i), true), null);
     }
 
     private void importClipboard() {
@@ -135,7 +135,7 @@ public class DeckScreen extends HubScreen {
 
     @Override
     protected boolean scroll(double mx, double my, double sy) {
-        int pw = Math.max(120, width / 5), mid = pw + 10, half = (width - mid) / 2;
+        int pw = Math.max(90, width / 6), mid = pw + 8, half = (width - mid) / 2;
         if (mx < mid + half) scrollDeck = Math.max(0, Math.min(Math.max(0, rowsDeck - 1), scrollDeck - (int) Math.signum(sy)));
         else scrollResults = Math.max(0, Math.min(Math.max(0, rowsResults - 1), scrollResults - (int) Math.signum(sy)));
         return true;
