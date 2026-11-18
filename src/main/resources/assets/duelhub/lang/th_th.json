@@ -12,8 +12,7 @@
   "duelhub.menu.yourDeck": "เด็คของคุณ",
   "duelhub.menu.botDeck": "เด็คของ AI",
   "duelhub.menu.level": "ระดับ AI",
-  "duelhub.menu.start": "เริ่มดวล (โยนเหรียญว่าใครเล่นก่อน)",
-  "duelhub.menu.credit": "Engine: ygopro-core (AGPL) · ข้อมูล: Project Ignis · รูป: YGOPRODeck · ไม่เกี่ยวข้องกับ Konami",
+  "duelhub.menu.start": "เริ่มดวล",
   "duelhub.level.easy": "ง่าย",
   "duelhub.level.normal": "ปกติ",
   "duelhub.level.hard": "ยาก",
@@ -68,5 +67,8 @@
   "duelhub.end.again": "ดวลอีกครั้ง",
   "duelhub.ui.log": "บันทึก",
   "duelhub.ui.leave": "ออก",
-  "duelhub.ui.hover": "ชี้การ์ดเพื่ออ่านรายละเอียดตรงนี้ · เลื่อนลูกกลิ้งเพื่ออ่านข้อความยาว"
+  "duelhub.ui.hover": "ชี้การ์ดเพื่ออ่านรายละเอียดตรงนี้ · เลื่อนลูกกลิ้งเพื่ออ่านข้อความยาว",
+  "duelhub.menu.coin": "โยนเหรียญว่าใครเล่นก่อน",
+  "duelhub.menu.credit1": "Engine: ygopro-core (AGPL) · ข้อมูล: Project Ignis · รูป: YGOPRODeck",
+  "duelhub.menu.credit2": "ไม่เกี่ยวข้องและไม่ได้รับการรับรองจาก Konami"
 }

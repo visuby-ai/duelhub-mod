@@ -70,12 +70,13 @@ public class DuelScreen extends Screen {
     @Override
     protected void init() {
         previewW = Math.max(110, width / 5);
+        int lpW = 92; // LP panels on the right of the board
         // 7 rows of cards (opp S/T, opp M, middle, my M, my S/T) + hands; 8 columns
-        ch = Math.max(24, Math.min((height - 16) * 10 / 66, (width - previewW - 24) / 8 * 86 / 59));
+        ch = Math.max(24, Math.min((height - 16) * 10 / 66, ((width - previewW - 24 - lpW) / 8 - 4) * 86 / 59));
         cw = ch * 59 / 86;
         colW = cw + 4; rowH = ch + 3;
         int boardW = colW * 8;
-        boardX = previewW + 12 + Math.max(0, (width - previewW - 12 - boardW) / 2);
+        boardX = previewW + 12 + Math.max(0, (width - previewW - 12 - lpW - boardW) / 2);
         boardTop = 6 + ch * 4 / 10;
         handY = height - ch - 4;
         previewLines = List.of(); previewCode = -1;
@@ -442,7 +443,7 @@ public class DuelScreen extends Screen {
             if (m.toM2) button(g, x, y, 60, 14, "M2", () -> session.answer(Resp.battle(Ocg.BATTLE_TO_M2, 0)));
             if (m.toEp) button(g, x, y + 16, 60, 14, "EP", () -> session.answer(Resp.battle(Ocg.BATTLE_TO_EP, 0)));
         }
-        g.drawString(font, Component.translatable("duelhub.q.yourMove"), boardX, rowY(2) - 10, GOLD, false);
+        g.drawString(font, Component.translatable("duelhub.q.yourMove"), zx(0), rowY(2) + ch / 2 + 6, GOLD, false);
     }
 
     private void autoButton(GuiGraphics g, int x, int y, int w) { button(g, x, y, w, 16, Component.translatable("duelhub.q.auto").getString(), session::auto); }

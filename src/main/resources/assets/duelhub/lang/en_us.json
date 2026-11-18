@@ -12,8 +12,7 @@
   "duelhub.menu.yourDeck": "Your deck",
   "duelhub.menu.botDeck": "AI deck",
   "duelhub.menu.level": "AI level",
-  "duelhub.menu.start": "Start duel (coin toss decides who goes first)",
-  "duelhub.menu.credit": "Engine: ygopro-core (AGPL) · Data: Project Ignis · Pictures: YGOPRODeck · Not affiliated with Konami",
+  "duelhub.menu.start": "Start duel",
   "duelhub.level.easy": "Easy",
   "duelhub.level.normal": "Normal",
   "duelhub.level.hard": "Hard",
@@ -68,5 +67,8 @@
   "duelhub.end.again": "Duel again",
   "duelhub.ui.log": "Log",
   "duelhub.ui.leave": "Leave",
-  "duelhub.ui.hover": "Point at a card to read it here. Scroll to read long texts."
+  "duelhub.ui.hover": "Point at a card to read it here. Scroll to read long texts.",
+  "duelhub.menu.coin": "A coin toss decides who goes first",
+  "duelhub.menu.credit1": "Engine: ygopro-core (AGPL) · Data: Project Ignis · Pictures: YGOPRODeck",
+  "duelhub.menu.credit2": "Not affiliated with or endorsed by Konami"
 }

@@ -48,7 +48,7 @@ public class DuelMenuScreen extends Screen {
                         .create(cx - 100, y - 16, 200, 20, Component.translatable("duelhub.menu.botDeck")));
                 level = addRenderableWidget(CycleButton.<Integer>builder(i -> Component.translatable("duelhub.level." + LEVELS[i])).withValues(0, 1, 2).withInitialValue(lastLevel)
                         .create(cx - 100, y + 8, 200, 20, Component.translatable("duelhub.menu.level")));
-                addRenderableWidget(Button.builder(Component.translatable("duelhub.menu.start"), b -> start()).bounds(cx - 100, y + 40, 200, 20).build());
+                addRenderableWidget(Button.builder(Component.translatable("duelhub.menu.start"), b -> start()).bounds(cx - 100, y + 42, 200, 20).build());
                 addRenderableWidget(Button.builder(Component.translatable("duelhub.menu.update"), b -> { d.downloadAsync(); init(); }).bounds(cx - 100, y + 70, 98, 20).build());
                 addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(cx + 2, y + 70, 98, 20).build());
             }
@@ -95,7 +95,9 @@ public class DuelMenuScreen extends Screen {
                 g.drawCenteredString(font, Component.translatable("duelhub.menu.cards", d.cards().size()), cx, y - 64, 0xFF9FB3C8);
             }
         }
-        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit"), cx, height - 14, 0xFF6F8296);
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit1"), cx, height - 24, 0xFF6F8296);
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit2"), cx, height - 13, 0xFF6F8296);
+        if (d.state() == DataManager.State.READY) g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, y + 30, 0xFF9FB3C8);
     }
 
     private void paragraph(GuiGraphics g, Component text, int y) {
