@@ -13,6 +13,15 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 public final class ClientEvents {
     private ClientEvents() {}
 
+    /** A "Duel Hub" button on the title screen: duel, build decks and open packs without loading a world. */
+    @SubscribeEvent
+    public static void titleButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
+        if (e.getScreen() instanceof net.minecraft.client.gui.screens.TitleScreen) {
+            e.addListener(net.minecraft.client.gui.components.Button.builder(net.minecraft.network.chat.Component.literal("Duel Hub"),
+                    b -> Minecraft.getInstance().setScreen(new DuelMenuScreen())).bounds(4, 4, 70, 20).build());
+        }
+    }
+
     @SubscribeEvent
     public static void commands(RegisterClientCommandsEvent e) {
         e.getDispatcher().register(Commands.literal("duelhub").executes(ctx -> {

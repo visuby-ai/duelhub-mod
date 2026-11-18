@@ -2,109 +2,141 @@ package com.duelhub.client;
 
 import com.duelhub.data.BotDecks;
 import com.duelhub.data.DataManager;
+import com.duelhub.data.DeckStore;
 import com.duelhub.engine.Duel;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
+import java.security.SecureRandom;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
-/** The duel table: download the card data (first time), then pick decks and start a duel vs the bot. */
-public class DuelMenuScreen extends Screen {
+/** The Duel tab: download the card data (first time), choose decks and AI level, coin toss, start. */
+public class DuelMenuScreen extends HubScreen {
     private static int lastMine = 0, lastOpp = 1, lastLevel = 1;
     private static final String[] LEVELS = {"easy", "normal", "hard"};
 
-    private DataManager.State shown;
-    private List<BotDecks.Deck> decks;
-    private CycleButton<Integer> mine, opp, level;
+    /** A deck to pick: your own (valid) decks first, then the AI's decks. */
+    private record Choice(String name, int[] main, int[] extra) {}
+    private List<Choice> mine, ai;
 
-    public DuelMenuScreen() { super(Component.translatable("duelhub.menu.title")); }
+    // coin toss: 0 = none, 1 = call, 2 = flipping, 3 = result (you choose / AI chose)
+    private int toss;
+    private boolean coinHeads, youWon;
+    private long tossAt;
+
+    public DuelMenuScreen() { super(Tab.DUEL); }
+
+    private void loadChoices() {
+        DataManager d = ClientData.data();
+        if (d.cards() == null || mine != null) return;
+        List<BotDecks.Deck> bots = BotDecks.build(d.cards());
+        mine = new ArrayList<>(); ai = new ArrayList<>();
+        for (DeckStore.Deck x : ClientData.decks().all())
+            if (DeckStore.problems(x, d.cards()).isEmpty()) mine.add(new Choice("★ " + x.name, ints(x.main), ints(x.extra)));
+        for (BotDecks.Deck b : bots) { mine.add(new Choice(b.name(), b.main(), b.extra())); ai.add(new Choice(b.name(), b.main(), b.extra())); }
+        lastMine = Math.min(lastMine, Math.max(0, mine.size() - 1)); lastOpp = Math.min(lastOpp, Math.max(0, ai.size() - 1));
+    }
+    private static int[] ints(List<Integer> l) { return l.stream().mapToInt(Integer::intValue).toArray(); }
 
     @Override
-    protected void init() {
+    protected void renderTab(GuiGraphics g, int mx, int my, float pt) {
         DataManager d = ClientData.data();
-        shown = d.state();
-        clearWidgets();
-        int cx = width / 2, y = height / 2;
-        switch (shown) {
+        int cx = width / 2, y = TOP + 16;
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.title"), cx, y, GOLD);
+        switch (d.state()) {
             case MISSING, FAILED -> {
-                addRenderableWidget(Button.builder(Component.translatable(shown == DataManager.State.FAILED ? "duelhub.menu.retry" : "duelhub.menu.download"),
-                        b -> { d.downloadAsync(); init(); }).bounds(cx - 100, y + 40, 200, 20).build());
-                addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose()).bounds(cx - 100, y + 64, 200, 20).build());
+                y = paragraph(g, d.state() == DataManager.State.FAILED ? Component.translatable("duelhub.menu.failed", d.error()) : Component.translatable("duelhub.menu.needData"), y + 20);
+                button(g, cx - 100, y + 10, 200, 20, Component.translatable(d.state() == DataManager.State.FAILED ? "duelhub.menu.retry" : "duelhub.menu.download").getString(), d::downloadAsync);
             }
-            case READY -> {
-                if (decks == null) decks = BotDecks.build(d.cards());
-                if (decks.isEmpty()) return;
-                Integer[] idx = new Integer[decks.size()];
-                for (int i = 0; i < idx.length; i++) idx[i] = i;
-                lastMine = Math.min(lastMine, idx.length - 1); lastOpp = Math.min(lastOpp, idx.length - 1);
-                mine = addRenderableWidget(CycleButton.<Integer>builder(i -> Component.literal(decks.get(i).name())).withValues(idx).withInitialValue(lastMine)
-                        .create(cx - 100, y - 40, 200, 20, Component.translatable("duelhub.menu.yourDeck")));
-                opp = addRenderableWidget(CycleButton.<Integer>builder(i -> Component.literal(decks.get(i).name())).withValues(idx).withInitialValue(lastOpp)
-                        .create(cx - 100, y - 16, 200, 20, Component.translatable("duelhub.menu.botDeck")));
-                level = addRenderableWidget(CycleButton.<Integer>builder(i -> Component.translatable("duelhub.level." + LEVELS[i])).withValues(0, 1, 2).withInitialValue(lastLevel)
-                        .create(cx - 100, y + 8, 200, 20, Component.translatable("duelhub.menu.level")));
-                addRenderableWidget(Button.builder(Component.translatable("duelhub.menu.start"), b -> start()).bounds(cx - 100, y + 42, 200, 20).build());
-                addRenderableWidget(Button.builder(Component.translatable("duelhub.menu.update"), b -> { d.downloadAsync(); init(); }).bounds(cx - 100, y + 70, 98, 20).build());
-                addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(cx + 2, y + 70, 98, 20).build());
+            case DOWNLOADING, LOADING -> {
+                float p = d.progress();
+                g.drawCenteredString(font, Component.translatable("duelhub.step." + (d.state() == DataManager.State.LOADING ? "loading" : d.step())), cx, y + 40, TEXT);
+                g.fill(cx - 100, y + 56, cx + 100, y + 64, 0xFF1B2433);
+                if (p >= 0) g.fill(cx - 100, y + 56, cx - 100 + (int) (200 * p), y + 64, GOLD);
+                else { int x = (int) (System.currentTimeMillis() / 6 % 180); g.fill(cx - 100 + x, y + 56, cx - 80 + x, y + 64, GOLD); }
             }
-            default -> {}
+            case READY -> ready(g, cx, y);
+        }
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit1"), cx, height - 24, 0xFF6F8296);
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit2"), cx, height - 13, 0xFF6F8296);
+    }
+
+    private void ready(GuiGraphics g, int cx, int y) {
+        loadChoices();
+        DataManager d = ClientData.data();
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.cards", d.cards().size()) + (d.thaiCards() > 0 ? " · " + Component.translatable("duelhub.menu.thai", d.thaiCards()).getString() : ""), cx, y + 14, MUTED);
+        if (mine.isEmpty() || ai.isEmpty()) { g.drawCenteredString(font, Component.translatable("duelhub.menu.noDecks"), cx, y + 40, RED); return; }
+        if (toss > 0) { coin(g, cx, y + 40); return; }
+        int by = y + 34;
+        choice(g, cx, by, "duelhub.menu.yourDeck", mine.get(lastMine).name(), () -> lastMine = (lastMine + 1) % mine.size(), () -> lastMine = Math.floorMod(lastMine - 1, mine.size()));
+        choice(g, cx, by + 24, "duelhub.menu.botDeck", ai.get(lastOpp).name(), () -> lastOpp = (lastOpp + 1) % ai.size(), () -> lastOpp = Math.floorMod(lastOpp - 1, ai.size()));
+        choice(g, cx, by + 48, "duelhub.menu.level", Component.translatable("duelhub.level." + LEVELS[lastLevel]).getString(), () -> lastLevel = (lastLevel + 1) % 3, () -> lastLevel = Math.floorMod(lastLevel - 1, 3));
+        button(g, cx - 100, by + 80, 200, 20, Component.translatable("duelhub.menu.start").getString(), () -> { toss = 1; });
+        g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, by + 104, MUTED);
+        button(g, cx - 100, by + 120, 98, 18, Component.translatable("duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
+        button(g, cx + 2, by + 120, 98, 18, Component.translatable("duelhub.tab.decks").getString(), () -> minecraft.setScreen(new DeckScreen()));
+    }
+
+    private void choice(GuiGraphics g, int cx, int y, String key, String value, Runnable next, Runnable prev) {
+        button(g, cx - 120, y, 18, 20, "<", prev);
+        button(g, cx - 100, y, 200, 20, Component.translatable(key).getString() + ": " + value, next);
+        button(g, cx + 102, y, 18, 20, ">", next);
+    }
+
+    /** The coin toss, like the website: you call it, the winner chooses to go first or second. */
+    private void coin(GuiGraphics g, int cx, int y) {
+        long t = System.currentTimeMillis() - tossAt;
+        boolean flipping = toss == 2 && t < 1400;
+        String face = flipping ? ((t / 90) % 2 == 0 ? "H" : "T") : coinHeads ? "H" : "T";
+        int r = 26;
+        g.fill(cx - r, y + 10, cx + r, y + 10 + 2 * r, flipping ? 0xFFC9A85A : coinHeads ? 0xFFE6BD69 : 0xFFB9C2CC);
+        outline(g, cx - r, y + 10, 2 * r, 2 * r, 0xFF6B5222);
+        g.pose().pushPose(); g.pose().translate(cx, y + 10 + r - 6, 0); g.pose().scale(2, 2, 1);
+        g.drawCenteredString(font, face.equals("H") ? Component.translatable("duelhub.coin.heads").getString() : Component.translatable("duelhub.coin.tails").getString(), 0, 0, 0xFF3A2A12);
+        g.pose().popPose();
+        int by = y + 2 * r + 24;
+        if (toss == 1) {
+            g.drawCenteredString(font, Component.translatable("duelhub.coin.call"), cx, by, TEXT);
+            button(g, cx - 102, by + 14, 100, 20, Component.translatable("duelhub.coin.heads").getString(), () -> flip(true));
+            button(g, cx + 2, by + 14, 100, 20, Component.translatable("duelhub.coin.tails").getString(), () -> flip(false));
+            button(g, cx - 50, by + 40, 100, 18, Component.translatable("gui.cancel").getString(), () -> toss = 0);
+        } else if (flipping) g.drawCenteredString(font, Component.translatable("duelhub.coin.flipping"), cx, by, TEXT);
+        else if (youWon) {
+            g.drawCenteredString(font, Component.translatable("duelhub.coin.youWon"), cx, by, GLOW);
+            button(g, cx - 102, by + 14, 100, 20, Component.translatable("duelhub.coin.first").getString(), () -> start(0));
+            button(g, cx + 2, by + 14, 100, 20, Component.translatable("duelhub.coin.second").getString(), () -> start(1));
+        } else {
+            g.drawCenteredString(font, Component.translatable("duelhub.coin.aiWon"), cx, by, RED);
+            if (t > 2600) start(1);
         }
     }
 
-    private void start() {
-        lastMine = mine.getValue(); lastOpp = opp.getValue(); lastLevel = level.getValue();
-        BotDecks.Deck a = decks.get(lastMine), b = decks.get(lastOpp);
+    private boolean called;
+    private void flip(boolean heads) {
+        called = heads;
+        coinHeads = new SecureRandom().nextBoolean();
+        youWon = coinHeads == called;
+        toss = 2; tossAt = System.currentTimeMillis();
+    }
+
+    private void start(int firstPlayer) {
+        toss = 0;
+        Choice a = mine.get(lastMine), b = ai.get(lastOpp);
         Duel.Config cfg = new Duel.Config();
         cfg.main = new int[][]{a.main(), b.main()};
         cfg.extra = new int[][]{a.extra(), b.extra()};
         cfg.bot = new boolean[]{false, true};
-        cfg.firstPlayer = new Random().nextInt(2); // coin toss
+        cfg.firstPlayer = firstPlayer;
         cfg.botLevel = LEVELS[lastLevel];
         cfg.names = new String[]{minecraft.getUser().getName(), "AI · " + b.name()};
-        minecraft.setScreen(new DuelScreen(cfg));
+        minecraft.setScreen(new DuelScreen(cfg, a.name(), LEVELS[lastLevel]));
     }
 
-    @Override
-    public void tick() {
-        if (ClientData.data().state() != shown) init(); // download / loading finished
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mx, int my, float pt) {
-        super.render(g, mx, my, pt);
-        DataManager d = ClientData.data();
-        int cx = width / 2, y = height / 2;
-        g.drawCenteredString(font, title, cx, y - 90, 0xFFE6BD69);
-        switch (d.state()) {
-            case MISSING -> paragraph(g, Component.translatable("duelhub.menu.needData"), y - 70);
-            case FAILED -> paragraph(g, Component.translatable("duelhub.menu.failed", d.error()), y - 70);
-            case DOWNLOADING, LOADING -> {
-                float p = d.progress();
-                g.drawCenteredString(font, Component.translatable("duelhub.step." + (d.state() == DataManager.State.LOADING ? "loading" : d.step())), cx, y - 20, 0xFFFFFFFF);
-                g.fill(cx - 100, y, cx + 100, y + 8, 0xFF1B2433);
-                if (p >= 0) g.fill(cx - 100, y, cx - 100 + (int) (200 * p), y + 8, 0xFFE6BD69);
-                else { int x = (int) (System.currentTimeMillis() / 6 % 180); g.fill(cx - 100 + x, y, cx - 80 + x, y + 8, 0xFFE6BD69); }
-            }
-            case READY -> {
-                if (decks != null && decks.isEmpty()) g.drawCenteredString(font, Component.translatable("duelhub.menu.noDecks"), cx, y, 0xFFFF8080);
-                g.drawCenteredString(font, Component.translatable("duelhub.menu.cards", d.cards().size()), cx, y - 64, 0xFF9FB3C8);
-            }
-        }
-        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit1"), cx, height - 24, 0xFF6F8296);
-        g.drawCenteredString(font, Component.translatable("duelhub.menu.credit2"), cx, height - 13, 0xFF6F8296);
-        if (d.state() == DataManager.State.READY) g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, y + 30, 0xFF9FB3C8);
-    }
-
-    private void paragraph(GuiGraphics g, Component text, int y) {
+    private int paragraph(GuiGraphics g, Component text, int y) {
         List<FormattedCharSequence> lines = font.split(text, Math.min(360, width - 40));
         for (FormattedCharSequence l : lines) { g.drawCenteredString(font, l, width / 2, y, 0xFFCFDCEC); y += 11; }
+        return y;
     }
-
-    @Override
-    public boolean isPauseScreen() { return false; }
 }

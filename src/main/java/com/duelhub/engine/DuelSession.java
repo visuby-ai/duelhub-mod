@@ -28,13 +28,55 @@ public final class DuelSession implements AutoCloseable {
 
     public record Snapshot(int version, Side[] players, int turn, int turnPlayer, int phase, int winner,
                            List<int[]> chain, List<String> log, List<Duel.Event> feed,
-                           Msg prompt, boolean myPrompt, boolean retry, int selectHint, String error, int myTeam) {}
+                           Msg prompt, boolean myPrompt, boolean retry, int selectHint, String error, int myTeam,
+                           boolean canUndo, int replayPos, int replayTotal) {}
 
     private final ExecutorService thread = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "duelhub-engine"); t.setDaemon(true); return t; });
     private final AtomicBoolean busy = new AtomicBoolean();
     private final DataManager data;
     private Duel duel;
+    private ReplayPlayer replay;
+    private int side; // replays: whose side is at the bottom
     private volatile Snapshot snapshot;
+    private volatile ReplayData finished; // the duel's replay once it is over
+
+    /** Plays a saved duel back. */
+    public DuelSession(DataManager data, ReplayData saved) {
+        this.data = data;
+        this.side = Math.max(0, Math.min(1, saved.mySeat));
+        busy.set(true);
+        thread.execute(() -> {
+            try {
+                OcgNative.Lib lib = OcgNative.load(data.dir());
+                replay = new ReplayPlayer(lib, data.cards(), new ScriptDir(data.scriptsDir()), saved);
+                duel = replay.duel();
+                publish(null);
+            } catch (Throwable e) {
+                DuelHub.LOG.error("Duel Hub: could not open the replay", e);
+                snapshot = new Snapshot(-1, null, 0, 0, 0, -1, List.of(), List.of(), List.of(), null, false, false, 0, String.valueOf(e.getMessage()), 0, false, -1, 0);
+            } finally { busy.set(false); }
+        });
+    }
+
+    public boolean isReplay() { return replay != null || snapshot != null && snapshot.replayPos() >= 0; }
+    /** The finished duel as a replay file (null while it runs). */
+    public ReplayData finished() { return finished; }
+
+    /** Replays: go to step k (0 = start). */
+    public void replayGoTo(int k) { run(() -> { replay.goTo(k); duel = replay.duel(); }); }
+    /** Replays: watch from the other player's side. */
+    public void replaySwapSide() { run(() -> side = 1 - side); }
+    /** Takes back your last choice while nothing has happened yet. */
+    public void undo() { run(() -> duel.undo(0)); }
+
+    private void run(Runnable work) {
+        if (!busy.compareAndSet(false, true)) return;
+        thread.execute(() -> {
+            try { work.run(); publish(null); }
+            catch (Throwable e) { DuelHub.LOG.error("Duel Hub: engine error", e); publish(String.valueOf(e.getMessage())); }
+            finally { busy.set(false); }
+        });
+    }
 
     public DuelSession(DataManager data, Duel.Config cfg) {
         this.data = data;
@@ -47,7 +89,7 @@ public final class DuelSession implements AutoCloseable {
                 publish(null);
             } catch (Throwable e) {
                 DuelHub.LOG.error("Duel Hub: could not start the duel", e);
-                snapshot = new Snapshot(-1, null, 0, 0, 0, -1, List.of(), List.of(), List.of(), null, false, false, 0, String.valueOf(e.getMessage()), 0);
+                snapshot = new Snapshot(-1, null, 0, 0, 0, -1, List.of(), List.of(), List.of(), null, false, false, 0, String.valueOf(e.getMessage()), 0, false, -1, 0);
             } finally { busy.set(false); }
         });
     }
@@ -85,24 +127,40 @@ public final class DuelSession implements AutoCloseable {
         });
     }
 
+    /**
+     * The table as the screen draws it: seat 0 is at the bottom. In a replay every card is shown and
+     * the chosen side is put at the bottom (the view's seats are swapped, events too).
+     */
     private void publish(String error) {
         Duel d = duel;
-        CardDb db = d.db();
+        boolean rp = replay != null;
+        int bottom = rp ? side : 0;
         Side[] sides = new Side[2];
-        for (int s = 0; s < 2; s++) {
-            boolean own = s == 0;
-            sides[s] = new Side(d.config().names[s], d.lp[s],
-                    views(d, s, Ocg.HAND, own), array(views(d, s, Ocg.MZONE, own), 7), array(views(d, s, Ocg.SZONE, own), 8),
-                    views(d, s, Ocg.GRAVE, true), views(d, s, Ocg.REMOVED, own), own ? views(d, s, Ocg.EXTRA, true) : List.of(),
+        for (int v = 0; v < 2; v++) {
+            int s = v == 0 ? bottom : 1 - bottom;
+            boolean own = rp || s == 0;
+            sides[v] = new Side(d.config().names[s], d.lp[s],
+                    views(d, s, Ocg.HAND, own, v), array(views(d, s, Ocg.MZONE, own, v), 7), array(views(d, s, Ocg.SZONE, own, v), 8),
+                    views(d, s, Ocg.GRAVE, true, v), views(d, s, Ocg.REMOVED, own, v), own ? views(d, s, Ocg.EXTRA, true, v) : List.of(),
                     d.count(s, Ocg.EXTRA), d.count(s, Ocg.DECK));
         }
         Msg p = d.prompt;
-        snapshot = new Snapshot(d.version, sides, d.turn, d.turnPlayer, d.phase, d.winner,
-                List.copyOf(d.chain), List.copyOf(d.log.subList(0, Math.min(60, d.log.size()))), List.copyOf(d.feed),
-                p, p != null && d.promptSeat == 0 && d.winner < 0, d.retry, d.selectHint, error, d.team(0));
+        List<Duel.Event> feed = List.copyOf(d.feed);
+        List<int[]> chain = List.copyOf(d.chain);
+        if (bottom == 1) { // swap seats in what the screen reads
+            feed = feed.stream().map(e -> new Duel.Event(e.n(), e.kind(), 1 - e.seat(), e.code(), flip(e.from()), flip(e.to()), e.amount())).toList();
+            chain = chain.stream().map(c -> new int[]{c[0], 1 - c[1]}).toList();
+        }
+        if (!rp && d.winner >= 0 && finished == null) finished = d.replayData();
+        snapshot = new Snapshot(d.version + (rp ? replay.pos() * 100000 + side * 7 : 0), sides, d.turn, bottom == 1 ? 1 - d.turnPlayer : d.turnPlayer, d.phase,
+                d.winner < 0 || d.winner == 2 || bottom == 0 ? d.winner : 1 - d.winner,
+                chain, List.copyOf(d.log.subList(0, Math.min(60, d.log.size()))), feed,
+                rp ? null : p, !rp && p != null && d.promptSeat == 0 && d.winner < 0, !rp && d.retry, d.selectHint, error, d.team(0),
+                !rp && d.canUndo(0), rp ? replay.pos() : -1, rp ? replay.total() : 0);
     }
+    private static Msg.Loc flip(Msg.Loc l) { return l == null ? null : new Msg.Loc(1 - l.controller(), l.location(), l.sequence(), l.position()); }
 
-    private static List<CardView> views(Duel d, int seat, int loc, boolean own) {
+    private static List<CardView> views(Duel d, int seat, int loc, boolean own, int viewSeat) {
         List<Duel.CardState> raw = d.query(seat, loc);
         List<CardView> out = new ArrayList<>(raw.size());
         for (int i = 0; i < raw.size(); i++) {
@@ -111,7 +169,7 @@ public final class DuelSession implements AutoCloseable {
             boolean down = c.faceDown();
             boolean hidden = (loc == Ocg.HAND && !own) || (down && !own && loc != Ocg.GRAVE);
             out.add(new CardView(hidden ? 0 : c.code, c.position, down, c.attack, c.defense, c.baseAttack, c.baseDefense,
-                    c.level, c.rank, c.link, c.materials, loc, i, seat));
+                    c.level, c.rank, c.link, c.materials, loc, i, viewSeat));
         }
         if (loc != Ocg.MZONE && loc != Ocg.SZONE) out.removeIf(x -> x == null);
         return out;

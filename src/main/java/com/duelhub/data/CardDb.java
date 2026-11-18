@@ -16,7 +16,9 @@ import java.util.stream.Stream;
 /** Card data from the downloaded cards.cdb (and newer release-*.cdb files), read once. */
 public final class CardDb {
     public static final class Card {
-        public int code, alias, type, levelRaw, attribute, atk, def;
+        public int code, alias, type, levelRaw, attribute, atk, def, ot;
+        /** Lower-case name + text, built once for searching. */
+        public String search;
         public long race, setcode;
         public String name = "", desc = "", descTh;
         /** The text to show: Thai when it exists and Thai is on. */
@@ -26,6 +28,10 @@ public final class CardDb {
         public int lscale() { return (levelRaw >> 24) & 0xff; }
         public int rscale() { return (levelRaw >> 16) & 0xff; }
         public boolean isMonster() { return (type & Ocg.TYPE_MONSTER) != 0; }
+        /** A real card for decks: OCG/TCG/pre-release, not a token, anime, Rush or skill card. */
+        public boolean playable() { return (ot & 0x103) != 0 && (ot & 0x228) == 0 && (type & Ocg.TYPE_TOKEN) == 0 && (type & 0x7) != 0; }
+        /** Alternate artworks count as the same card for the 3-copies rule. */
+        public int root() { return alias != 0 && Math.abs(alias - code) < 20 ? alias : code; }
         public boolean isExtra() { return (type & (Ocg.TYPE_FUSION | Ocg.TYPE_SYNCHRO | Ocg.TYPE_XYZ | Ocg.TYPE_LINK)) != 0; }
         public int linkMarker() { return (type & Ocg.TYPE_LINK) != 0 ? def : 0; }
         /** The picture to show: alternate artworks share their original's text, pictures are per passcode. */
@@ -56,10 +62,11 @@ public final class CardDb {
             int code = (int) row.num(0);
             if (cards.containsKey(code)) return; // the main database wins over newer set files
             Card c = new Card();
-            c.code = code; c.alias = (int) row.num(2); c.setcode = row.num(3); c.type = (int) row.num(4);
+            c.code = code; c.ot = (int) row.num(1); c.alias = (int) row.num(2); c.setcode = row.num(3); c.type = (int) row.num(4);
             c.atk = (int) row.num(5); c.def = (int) row.num(6); c.levelRaw = (int) row.num(7); c.race = row.num(8); c.attribute = (int) row.num(9);
             SqliteReader.Row t = texts.get((long) code);
             if (t != null) { c.name = t.text(1); c.desc = t.text(2); for (int i = 0; i < 16; i++) c.strings[i] = t.text(3 + i); }
+            c.search = (c.name + "\n" + c.desc).toLowerCase(java.util.Locale.ROOT);
             cards.put(code, c);
             if (!c.name.isEmpty()) { Integer old = byName.get(c.name); if (old == null || (cards.get(old).alias != 0 && c.alias == 0)) byName.put(c.name, code); }
         });

@@ -60,9 +60,26 @@ public class DuelScreen extends Screen {
     private Msg pickFor;
     private boolean showLog;
 
-    public DuelScreen(Duel.Config cfg) {
+    // history / replays
+    private final String myDeck, level;
+    private boolean recorded, playing;
+    private long nextStepAt, startedAt;
+    private int lastPos = -1;
+    private String startBanner;
+
+    public DuelScreen(Duel.Config cfg, String myDeck, String level) {
         super(Component.translatable("duelhub.menu.title"));
         this.session = new DuelSession(ClientData.data(), cfg);
+        this.myDeck = myDeck; this.level = level;
+        this.startBanner = Component.translatable(cfg.firstPlayer == 0 ? "duelhub.duel.youFirst" : "duelhub.duel.youSecond").getString();
+        this.startedAt = System.currentTimeMillis();
+    }
+
+    /** Watch a saved duel. */
+    public DuelScreen(com.duelhub.engine.ReplayData replay) {
+        super(Component.translatable("duelhub.replay.title"));
+        this.session = new DuelSession(ClientData.data(), replay);
+        this.myDeck = null; this.level = null; this.recorded = true;
     }
 
     // ---------------------------------------------------------------- layout
@@ -92,8 +109,12 @@ public class DuelScreen extends Screen {
         DuelSession.Snapshot s = session.snapshot();
         if (s != null && s.version() != seenVersion) {
             seenVersion = s.version();
-            for (Duel.Event e : s.feed()) if (e.n() > fxSeen) { fxQueue.add(e); fxSeen = e.n(); }
+            boolean jump = s.replayPos() >= 0 && s.replayPos() != lastPos + 1;
+            if (s.replayPos() >= 0 && (jump || s.replayPos() < lastPos)) { fxQueue.clear(); fxNow = null; fxSeen = 0; }
+            for (Duel.Event e : s.feed()) if (e.n() > fxSeen) { if (!jump) fxQueue.add(e); fxSeen = e.n(); }
+            lastPos = s.replayPos();
             if (snap == null) { fxQueue.clear(); } // the opening draws need no show
+            if (!recorded && s.winner() >= 0 && session.finished() != null) record(s);
             if (s.prompt() != pickFor) { picked.clear(); placePicks.clear(); pickFor = s.prompt(); menuCard = null; }
             snap = s;
         }
@@ -126,6 +147,12 @@ public class DuelScreen extends Screen {
         else if (s.myPrompt() && !waiting) drawPrompt(g, s, mx, my);
         if (menuCard != null && s.myPrompt() && !waiting) drawMenu(g, s);
         drawCaption(g);
+        if (s.replayPos() >= 0) replayBar(g, s);
+        else if (startBanner != null) {
+            if (System.currentTimeMillis() - startedAt > 2500) startBanner = null;
+            else { int w = font.width(startBanner) + 24, x = boardX + (colW * 8 - w) / 2, y = rowY(2) + ch / 2 - 30; g.fill(x, y, x + w, y + 18, 0xF0141E30); outline(g, x, y, w, 18, GOLD); g.drawCenteredString(font, startBanner, x + w / 2, y + 5, GOLD); }
+        }
+        if (s.canUndo() && fxNow == null && fxQueue.isEmpty() && !session.busy()) button(g, zx(0), rowY(2) + ch / 2 + 18, Math.min(110, colW * 2), 14, Component.translatable("duelhub.q.undo").getString(), session::undo);
         if (showLog) drawLog(g, s);
         drawPreview(g, mx, my);
         drawTopButtons(g);
@@ -509,11 +536,40 @@ public class DuelScreen extends Screen {
         if (e.code() != 0 && (e.kind().equals("activate") || e.kind().equals("summon"))) showPreview(e.code());
     }
 
+    private void replayBar(GuiGraphics g, DuelSession.Snapshot s) {
+        if (playing && !session.busy() && fxNow == null && fxQueue.isEmpty() && System.currentTimeMillis() > nextStepAt) {
+            if (s.replayPos() >= s.replayTotal()) playing = false;
+            else { session.replayGoTo(s.replayPos() + 1); nextStepAt = System.currentTimeMillis() + 600; }
+        }
+        int w = 30, y = height - 18, x = boardX + (colW * 8 - (w + 2) * 6 - 90) / 2;
+        g.fill(x - 4, y - 3, x + (w + 2) * 6 + 94, y + 17, PANEL);
+        button(g, x, y, w, 14, "|<", () -> { playing = false; session.replayGoTo(0); });
+        button(g, x + (w + 2), y, w, 14, "<", () -> { playing = false; session.replayGoTo(s.replayPos() - 1); });
+        button(g, x + 2 * (w + 2), y, w, 14, playing ? "||" : "▶", () -> { if (!playing && s.replayPos() >= s.replayTotal()) session.replayGoTo(0); playing = !playing; });
+        button(g, x + 3 * (w + 2), y, w, 14, ">", () -> { playing = false; session.replayGoTo(s.replayPos() + 1); });
+        button(g, x + 4 * (w + 2), y, w, 14, ">|", () -> { playing = false; session.replayGoTo(s.replayTotal()); });
+        button(g, x + 5 * (w + 2), y, w, 14, "⇅", session::replaySwapSide);
+        g.drawString(font, Component.translatable("duelhub.replay.pos", s.replayPos(), s.replayTotal(), s.turn()), x + 6 * (w + 2) + 4, y + 3, TEXT, false);
+    }
+
+    private void record(DuelSession.Snapshot s) {
+        recorded = true;
+        com.duelhub.data.HistoryStore.Entry e = new com.duelhub.data.HistoryStore.Entry();
+        e.at = System.currentTimeMillis();
+        e.result = s.winner() == 2 ? "draw" : s.winner() == 0 ? "win" : "lose";
+        e.turns = s.turn();
+        e.opponent = s.players()[1].name(); e.deck = myDeck; e.level = level;
+        com.duelhub.engine.ReplayData r = session.finished();
+        r.mySeat = 0; r.opponent = e.opponent; r.myDeck = myDeck; r.level = level;
+        ClientData.history().add(e, r);
+    }
+
     private void drawEnd(GuiGraphics g, DuelSession.Snapshot s) {
+        if (s.replayPos() >= 0) return; // a replay just shows the end
         String t = s.winner() == 2 ? Component.translatable("duelhub.end.draw").getString() : s.winner() == 0 ? Component.translatable("duelhub.end.win").getString() : Component.translatable("duelhub.end.lose").getString();
         int[] p = panel(g, t, 2);
         button(g, p[0], p[1], p[2], 16, Component.translatable("duelhub.end.again").getString(), () -> minecraft.setScreen(new DuelMenuScreen()));
-        button(g, p[0], p[1] + 18, p[2], 16, Component.translatable("gui.done").getString(), this::onClose);
+        button(g, p[0], p[1] + 18, p[2], 16, Component.translatable("duelhub.end.replay").getString(), () -> { com.duelhub.engine.ReplayData r = session.finished(); if (r != null) minecraft.setScreen(new DuelScreen(r)); });
     }
 
     private void drawLog(GuiGraphics g, DuelSession.Snapshot s) {
@@ -525,7 +581,7 @@ public class DuelScreen extends Screen {
     private void drawTopButtons(GuiGraphics g) {
         button(g, width - 168, 4, 52, 14, Strings.thai ? "ไทย" : "EN", () -> { Strings.thai = !Strings.thai; int c = previewCode; previewCode = -1; showPreview(c); });
         button(g, width - 112, 4, 52, 14, Component.translatable("duelhub.ui.log").getString(), () -> showLog = !showLog);
-        button(g, width - 56, 4, 52, 14, Component.translatable("duelhub.ui.leave").getString(), this::onClose);
+        button(g, width - 56, 4, 52, 14, Component.translatable("duelhub.ui.leave").getString(), () -> minecraft.setScreen(isReplayScreen() ? new HistoryScreen() : new DuelMenuScreen()));
     }
 
     // ---------------------------------------------------------------- preview
@@ -574,6 +630,8 @@ public class DuelScreen extends Screen {
     }
 
     private String clip(String s, int w) { return font.width(s) <= w ? s : font.plainSubstrByWidth(s, w - font.width("…")) + "…"; }
+
+    private boolean isReplayScreen() { return snap != null && snap.replayPos() >= 0; }
 
     @Override
     public boolean isPauseScreen() { return false; }
