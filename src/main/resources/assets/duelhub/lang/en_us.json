@@ -178,5 +178,19 @@
   "duelhub.frame.rainbow": "Rainbow",
   "duelhub.frameHow.rainbow": "Get 1 rainbow card",
   "duelhub.frame.legend": "Legend",
-  "duelhub.frameHow.legend": "Open 100 packs"
+  "duelhub.frameHow.legend": "Open 100 packs",
+  "duelhub.net.title": "Duel a player on this server",
+  "duelhub.net.player": "Player",
+  "duelhub.net.challenge": "Challenge (with your deck above)",
+  "duelhub.net.invite": "%s challenges you to a duel!",
+  "duelhub.net.accept": "Accept",
+  "duelhub.net.decline": "Decline",
+  "duelhub.net.sent": "Challenge sent to %s",
+  "duelhub.net.declined": "%s declined the duel",
+  "duelhub.net.busy": "%s is already dueling",
+  "duelhub.net.gone": "That player is not here any more",
+  "duelhub.net.expired": "That challenge has expired",
+  "duelhub.net.badDeck": "That deck cannot be used (40–60 Main, up to 15 Extra, at most 3 copies)",
+  "duelhub.net.notReady": "The server is still downloading the card data — try again in a minute",
+  "duelhub.net.failed": "The duel could not start on the server: %s"
 }

@@ -178,5 +178,19 @@
   "duelhub.frame.rainbow": "รุ้ง",
   "duelhub.frameHow.rainbow": "ได้การ์ดรุ้ง 1 ใบ",
   "duelhub.frame.legend": "ตำนาน",
-  "duelhub.frameHow.legend": "เปิดซอง 100 ซอง"
+  "duelhub.frameHow.legend": "เปิดซอง 100 ซอง",
+  "duelhub.net.title": "ดวลกับผู้เล่นในเซิร์ฟเวอร์นี้",
+  "duelhub.net.player": "ผู้เล่น",
+  "duelhub.net.challenge": "ท้าดวล (ใช้เด็คด้านบน)",
+  "duelhub.net.invite": "%s ท้าคุณดวล!",
+  "duelhub.net.accept": "รับคำท้า",
+  "duelhub.net.decline": "ปฏิเสธ",
+  "duelhub.net.sent": "ส่งคำท้าให้ %s แล้ว",
+  "duelhub.net.declined": "%s ปฏิเสธการดวล",
+  "duelhub.net.busy": "%s กำลังดวลอยู่",
+  "duelhub.net.gone": "ผู้เล่นคนนั้นไม่อยู่แล้ว",
+  "duelhub.net.expired": "คำท้าหมดเวลาแล้ว",
+  "duelhub.net.badDeck": "เด็คนี้ใช้ไม่ได้ (Main 40–60, Extra ไม่เกิน 15, การ์ดซ้ำไม่เกิน 3)",
+  "duelhub.net.notReady": "เซิร์ฟเวอร์กำลังโหลดข้อมูลการ์ด — ลองใหม่อีกสักนาที",
+  "duelhub.net.failed": "เริ่มดวลบนเซิร์ฟเวอร์ไม่ได้: %s"
 }
