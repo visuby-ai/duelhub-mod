@@ -99,7 +99,7 @@ public final class Gacha {
                         HttpResponse.BodyHandlers.ofFile(tmp));
                 if (r.statusCode() != 200) throw new IOException("YGOPRODeck: HTTP " + r.statusCode());
                 List<ThemeCard> themed = new ArrayList<>();
-                List<Pack> built = build(tmp, db, themed);
+                List<Pack> built = build(tmp, dir, db, themed);
                 Files.deleteIfExists(tmp);
                 Files.writeString(dir.resolve("packs.tmp"), GSON.toJson(built));
                 Files.move(dir.resolve("packs.tmp"), dir.resolve("packs.json"), StandardCopyOption.REPLACE_EXISTING);
@@ -117,16 +117,32 @@ public final class Gacha {
     record ThemeCard(int code, int views) {}
     private static final Pattern THEME = Pattern.compile("\\b(ice|icy|frost|frozen|freez\\w*|blizzard|snow\\w*|glacier|arctic|polar|winter|cryst\\w*|cold)\\b", Pattern.CASE_INSENSITIVE);
 
+    private static Integer skipNull(JsonReader in) throws IOException { in.skipValue(); return null; }
+
+    private static void addCard(Map<String, Object[]> sets, List<ThemeCard> themed, int id, String name, List<String[]> cs, String date, int views) {
+        if (THEME.matcher(name).find() && !cs.isEmpty()) themed.add(new ThemeCard(id, views));
+        for (String[] s : cs) {
+            if (s[0] == null) continue;
+            Object[] e = sets.computeIfAbsent(s[0], k -> new Object[]{s[1] == null ? "" : s[1].split("-")[0], new LinkedHashMap<Integer, Integer>(), ""});
+            @SuppressWarnings("unchecked") Map<Integer, Integer> m = (Map<Integer, Integer>) e[1];
+            m.merge(id, tierOf(s[2]), Math::max);
+            if (date.compareTo((String) e[2]) > 0) e[2] = date;
+        }
+    }
+
     /** Streams the big JSON (no 25 MB tree in memory): set name -> best tier per card. */
-    static List<Pack> build(Path file, CardDb db, List<ThemeCard> themed) throws IOException {
+    static List<Pack> build(Path file, CardDb db, List<ThemeCard> themed) throws IOException { return build(file, null, db, themed); }
+    /** mapDir: where to remember pre-release matches (null: only in this database). */
+    static List<Pack> build(Path file, Path mapDir, CardDb db, List<ThemeCard> themed) throws IOException {
         Map<String, Object[]> sets = new LinkedHashMap<>(); // name -> {code, Map<code,tier>, date}
+        List<Object[]> later = new ArrayList<>(); // cards the database lacks: maybe pre-release cards {Official, sets, date, views}
         try (JsonReader in = new JsonReader(new InputStreamReader(Files.newInputStream(file), StandardCharsets.UTF_8))) {
             in.beginObject();
             while (in.hasNext()) {
                 if (!in.nextName().equals("data")) { in.skipValue(); continue; }
                 in.beginArray();
                 while (in.hasNext()) {
-                    int id = 0, views = 0; String type = "", name = "", date = "";
+                    int id = 0, views = 0; String type = "", name = "", date = ""; Integer atk = null, def = null, level = null;
                     List<String[]> cs = new ArrayList<>();
                     in.beginObject();
                     while (in.hasNext()) {
@@ -134,26 +150,34 @@ public final class Gacha {
                             case "id" -> id = in.nextInt();
                             case "type" -> type = in.nextString();
                             case "name" -> name = in.nextString();
+                            case "atk" -> atk = in.peek() == JsonToken.NUMBER ? Integer.valueOf(in.nextInt()) : skipNull(in);
+                            case "def" -> def = in.peek() == JsonToken.NUMBER ? Integer.valueOf(in.nextInt()) : skipNull(in);
+                            case "level" -> level = in.peek() == JsonToken.NUMBER ? Integer.valueOf(in.nextInt()) : skipNull(in);
                             case "card_sets" -> { in.beginArray(); while (in.hasNext()) { String[] s = new String[3]; in.beginObject(); while (in.hasNext()) { switch (in.nextName()) { case "set_name" -> s[0] = in.nextString(); case "set_code" -> s[1] = in.nextString(); case "set_rarity" -> s[2] = in.nextString(); default -> in.skipValue(); } } in.endObject(); cs.add(s); } in.endArray(); }
                             case "misc_info" -> { in.beginArray(); boolean first = true; while (in.hasNext()) { in.beginObject(); while (in.hasNext()) { String k = in.nextName(); if (first && (k.equals("tcg_date") || k.equals("ocg_date")) && in.peek() == JsonToken.STRING) { String v = in.nextString(); if (date.isEmpty() || k.equals("tcg_date")) date = v; } else if (first && k.equals("views") && in.peek() == JsonToken.NUMBER) views = in.nextInt(); else in.skipValue(); } in.endObject(); first = false; } in.endArray(); }
                             default -> in.skipValue();
                         }
                     }
                     in.endObject();
-                    if (type.equals("Skill Card") || type.equals("Token") || !db.has(id)) continue;
-                    if (THEME.matcher(name).find() && !cs.isEmpty()) themed.add(new ThemeCard(id, views));
-                    for (String[] s : cs) {
-                        if (s[0] == null) continue;
-                        Object[] e = sets.computeIfAbsent(s[0], k -> new Object[]{s[1] == null ? "" : s[1].split("-")[0], new LinkedHashMap<Integer, Integer>(), ""});
-                        @SuppressWarnings("unchecked") Map<Integer, Integer> m = (Map<Integer, Integer>) e[1];
-                        int t = tierOf(s[2]);
-                        m.merge(id, t, Math::max);
-                        if (date.compareTo((String) e[2]) > 0) e[2] = date;
-                    }
+                    if (type.equals("Skill Card") || type.equals("Token")) continue;
+                    if (!db.has(db.toEngine(id))) { later.add(new Object[]{new OfficialMap.Official(id, name, type, atk, def, level), cs, date, views}); continue; }
+                    addCard(sets, themed, db.toEngine(id), name, cs, date, views);
                 }
                 in.endArray();
             }
             in.endObject();
+        }
+        // new cards EDOPro has under pre-release codes: match them, remember the matches, and put them in their packs
+        List<OfficialMap.Official> off = new ArrayList<>(); Map<Integer, String> names = new HashMap<>();
+        for (Object[] l : later) { OfficialMap.Official o = (OfficialMap.Official) l[0]; off.add(o); names.put(o.id(), o.name()); }
+        Map<Integer, Integer> matched = OfficialMap.match(off, db);
+        if (!matched.isEmpty() && mapDir != null) OfficialMap.save(mapDir, db, matched, names);
+        else if (!matched.isEmpty()) { Map<Integer, Object[]> m = new HashMap<>(); matched.forEach((o, e) -> m.put(o, new Object[]{e, names.get(o)})); db.attachOfficial(m); }
+        for (Object[] l : later) {
+            OfficialMap.Official o = (OfficialMap.Official) l[0];
+            int e = db.toEngine(o.id());
+            @SuppressWarnings("unchecked") List<String[]> cs = (List<String[]>) l[1];
+            if (db.has(e)) addCard(sets, themed, e, o.name(), cs, (String) l[2], (Integer) l[3]);
         }
         List<Pack> out = new ArrayList<>();
         Map<String, Integer> seen = new HashMap<>();

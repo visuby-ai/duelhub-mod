@@ -38,11 +38,16 @@ public final class CardDb {
         public boolean isExtra() { return (type & (Ocg.TYPE_FUSION | Ocg.TYPE_SYNCHRO | Ocg.TYPE_XYZ | Ocg.TYPE_LINK)) != 0; }
         public int linkMarker() { return (type & Ocg.TYPE_LINK) != 0 ? def : 0; }
         /** The picture to show: alternate artworks share their original's text, pictures are per passcode. */
-        public int art() { return code; }
+        public int art() { return officialCode != 0 ? officialCode : code; }
+        /** For EDOPro pre-release cards matched to a released card: its official passcode (pictures, Thai text). */
+        public int officialCode;
     }
 
     private final Map<Integer, Card> cards = new HashMap<>();
     private final Map<String, Integer> byName = new HashMap<>();
+    /** Official passcode -> pre-release engine code (see OfficialMap). */
+    private final Map<Integer, Integer> official = new HashMap<>();
+    private Map<Integer, String> thai = Map.of();
 
     public static CardDb load(Path dir) throws IOException {
         CardDb db = new CardDb();
@@ -54,6 +59,7 @@ public final class CardDb {
         for (Path f : files) if (Files.exists(f)) db.read(f);
         if (db.cards.isEmpty()) throw new IOException("no cards in " + dir);
         db.addOriginals();
+        db.attachOfficial(OfficialMap.load(dir));
         return db;
     }
 
@@ -101,14 +107,36 @@ public final class CardDb {
 
     /** Attaches the Thai texts (by passcode; alternate artworks use their original's). */
     public int attachThai(java.util.Map<Integer, String> th) {
+        thai = th;
         int n = 0;
         for (Card c : cards.values()) {
             String t = th.get(c.code);
+            if (t == null && c.officialCode != 0) t = th.get(c.officialCode);
             if (t == null && c.alias != 0) t = th.get(c.alias);
             if (t != null && !c.original) { c.descTh = t; n++; }
         }
         return n;
     }
+
+    /** Matched pre-release cards: official passcode -> [engine code, official name]. Uses the official name. */
+    public synchronized void attachOfficial(Map<Integer, Object[]> m) {
+        for (var e : m.entrySet()) {
+            int o = e.getKey(), code = (Integer) e.getValue()[0];
+            Card c = cards.get(code);
+            if (c == null || cards.containsKey(o)) continue;
+            official.put(o, code);
+            c.officialCode = o;
+            String n = e.getValue()[1] == null ? null : e.getValue()[1].toString();
+            if (n != null && !n.isEmpty() && !n.equals(c.name)) {
+                if (Integer.valueOf(code).equals(byName.get(c.name))) byName.remove(c.name);
+                c.name = n; byName.put(n, code);
+                c.search = (c.name + "\n" + c.desc).toLowerCase(java.util.Locale.ROOT);
+            }
+            if (c.descTh == null) c.descTh = thai.get(o);
+        }
+    }
+    /** A passcode as the engine knows it: official passcodes of pre-release cards become EDOPro's temporary code. */
+    public int toEngine(int code) { return cards.containsKey(code) ? code : official.getOrDefault(code, code); }
 
     public Card get(int code) { return cards.get(code); }
     public boolean has(int code) { return cards.containsKey(code); }

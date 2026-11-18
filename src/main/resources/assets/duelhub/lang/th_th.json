@@ -114,6 +114,7 @@
   "duelhub.deck.full": "ส่วนนี้ของเด็คเต็มแล้ว",
   "duelhub.deck.imported": "เด็คที่นำเข้า",
   "duelhub.deck.importOk": "นำเข้าแล้ว (%s): %s ใบ",
+  "duelhub.deck.lookingUp": "กำลังค้นหาการ์ดใหม่ %s ใบ…",
   "duelhub.deck.importSome": "นำเข้าแล้ว แต่ไม่รู้จักการ์ด %s ใบ: %s",
   "duelhub.deck.importBad": "คลิปบอร์ดไม่มีโค้ดเด็ค (ydke://, ข้อความไฟล์ .ydk หรือรายชื่อการ์ด)",
   "duelhub.coin.call": "ทายหัวหรือก้อย?",

@@ -94,11 +94,13 @@ public final class CardImages {
 
     private void fetch(int code, Size size, String k) {
         try {
-            Path file = data.dir().resolve("pics").resolve(size.folder).resolve(code + ".jpg");
+            CardDb.Card me = data.cards() == null ? null : data.cards().get(code);
+            int pic = me != null && me.officialCode != 0 ? me.officialCode : code; // matched pre-release card: the official picture
+            Path file = data.dir().resolve("pics").resolve(size.folder).resolve(pic + ".jpg");
             byte[] jpg = null;
             try (var in = CardImages.class.getResourceAsStream("/data/duelhub/art/" + code + ".jpg")) { if (in != null) jpg = in.readAllBytes(); } // an original card
             if (jpg == null && Files.exists(file)) jpg = Files.readAllBytes(file);
-            if (jpg == null) jpg = download(code, size, file);
+            if (jpg == null) jpg = download(pic, size, file);
             if (jpg == null) { // no picture for this printing: try the card it is an alternate of
                 CardDb.Card c = data.cards() == null ? null : data.cards().get(code);
                 if (c != null && c.alias != 0 && c.alias != code) {

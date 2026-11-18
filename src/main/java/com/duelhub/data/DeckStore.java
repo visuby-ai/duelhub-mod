@@ -149,7 +149,8 @@ public final class DeckStore {
     }
 
     private static void addCode(List<Integer> zone, int code, CardDb db, List<String> unknown) {
-        if (db.has(code)) zone.add(code); else unknown.add(Integer.toString(code));
+        int e = db.toEngine(code);
+        if (db.has(e)) zone.add(e); else unknown.add(Integer.toString(code));
     }
 
     public static String toYdke(Deck d) {

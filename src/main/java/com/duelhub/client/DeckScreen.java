@@ -124,6 +124,23 @@ public class DeckScreen extends HubScreen {
 
     private void importClipboard() {
         String text = minecraft.keyboardHandler.getClipboard();
+        // passcodes this database lacks may be new cards EDOPro has under pre-release codes: ask YGOPRODeck once, then import
+        java.util.List<Integer> unknown = new java.util.ArrayList<>();
+        try { for (String u : DeckStore.parse(text, db()).unknown()) if (u.matches("\\d{1,10}")) unknown.add(Integer.parseInt(u)); } catch (RuntimeException ignored) {}
+        if (!unknown.isEmpty()) {
+            say("duelhub.deck.lookingUp", MUTED, unknown.size());
+            Thread t = new Thread(() -> {
+                try { com.duelhub.data.OfficialMap.lookup(ClientData.data().dir(), db(), unknown); }
+                catch (Exception e) { com.duelhub.DuelHub.LOG.info("card lookup failed: {}", e.toString()); }
+                minecraft.execute(() -> importText(text));
+            }, "duelhub-card-lookup");
+            t.setDaemon(true); t.start();
+            return;
+        }
+        importText(text);
+    }
+
+    private void importText(String text) {
         try {
             DeckStore.Imported im = DeckStore.parse(text, db());
             im.deck().name = deck.main.isEmpty() && deck.extra.isEmpty() ? deck.name : Component.translatable("duelhub.deck.imported").getString();

@@ -114,6 +114,7 @@
   "duelhub.deck.full": "That part of the deck is full",
   "duelhub.deck.imported": "Imported deck",
   "duelhub.deck.importOk": "Imported (%s): %s cards",
+  "duelhub.deck.lookingUp": "Looking up %s new cards…",
   "duelhub.deck.importSome": "Imported, but %s cards are unknown: %s",
   "duelhub.deck.importBad": "The clipboard has no deck code (ydke://, .ydk text or a card list)",
   "duelhub.coin.call": "Call it: heads or tails?",
