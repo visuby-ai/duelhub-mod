@@ -1,0 +1,22 @@
+[
+ {
+  "code": 900100001,
+  "name": "Shirogane Katsumi",
+  "type": 33,
+  "level": 9,
+  "attribute": 2,
+  "race": 1,
+  "atk": 3000,
+  "def": 2800,
+  "desc": "Cannot be Normal Summoned/Set. Must be Special Summoned (from your hand) by banishing 1 \"Frost Counter\" from your field. This card's name becomes \"Shirogane Katsumi, the Emperor of Ice\" while there are 3 or more \"Frost Counters\" on your field. You can only use each of the following effects of \"Shirogane Katsumi\" once per turn.\n● If this card is Special Summoned: You can add 1 \"Absolute Zero\" or \"Ice Meteors\" from your Deck to your hand.\n● Once per turn: You can target 1 card your opponent controls; negate its effects, and if you do, destroy it.\n● If you control 3 \"Frost Counters\": You can activate this card's \"Limit Break\" effect (without paying its cost).",
+  "descTh": "ชิโรกาเนะ คัตสึมิ จักรพรรดิเหมันต์\n\nการ์ดใบนี้ไม่สามารถอัญเชิญแบบปกติหรือเซ็ตได้ ต้องอัญเชิญแบบพิเศษ (จากบนมือ) โดยนำ Frost Counter 1 ตัวบนสนามของคุณออกจากเกม\n\nชื่อของการ์ดใบนี้จะเปลี่ยนเป็น \"ชิโรกาเนะ คัตสึมิ จักรพรรดิเหมันต์\" ในขณะที่คุณมี Frost Counter ตั้งแต่ 3 ตัวขึ้นไปบนสนาม\n\nคุณสามารถใช้เอฟเฟกต์แต่ละข้อของ \"ชิโรกาเนะ คัตสึมิ\" ได้เพียง 1 ครั้งต่อเทิร์น\n\n1. เมื่อการ์ดใบนี้ถูกอัญเชิญแบบพิเศษ: คุณสามารถเพิ่มการ์ด \"Absolute Zero\" หรือ \"Ice Meteors\" 1 ใบ จากเด็คขึ้นมือ\n\n2. เทิร์นละครั้ง: คุณสามารถเลือกการ์ด 1 ใบที่ฝ่ายตรงข้ามควบคุมอยู่ ยกเลิกเอฟเฟกต์ของการ์ดใบนั้น และหากทำสำเร็จ ให้ทำลายการ์ดใบนั้น\n\n3. เมื่อคุณมี Frost Counter 3 ตัวบนสนาม: คุณสามารถเปิดใช้งานเอฟเฟกต์ \"Limit Break\" ของการ์ดใบนี้ได้โดยไม่ต้องจ่ายค่าใช้จ่าย",
+  "strings": [
+   "Special Summon by removing 1 Frost Counter",
+   "Negate and destroy 1 card your opponent controls"
+  ],
+  "pack": {
+   "id": "SKAT",
+   "name": "Shirogane Katsumi"
+  }
+ }
+]

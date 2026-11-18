@@ -95,7 +95,9 @@ public final class CardImages {
     private void fetch(int code, Size size, String k) {
         try {
             Path file = data.dir().resolve("pics").resolve(size.folder).resolve(code + ".jpg");
-            byte[] jpg = Files.exists(file) ? Files.readAllBytes(file) : null;
+            byte[] jpg = null;
+            try (var in = CardImages.class.getResourceAsStream("/data/duelhub/art/" + code + ".jpg")) { if (in != null) jpg = in.readAllBytes(); } // an original card
+            if (jpg == null && Files.exists(file)) jpg = Files.readAllBytes(file);
             if (jpg == null) jpg = download(code, size, file);
             if (jpg == null) { // no picture for this printing: try the card it is an alternate of
                 CardDb.Card c = data.cards() == null ? null : data.cards().get(code);

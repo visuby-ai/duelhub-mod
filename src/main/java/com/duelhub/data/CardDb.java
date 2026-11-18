@@ -19,6 +19,9 @@ public final class CardDb {
         public int code, alias, type, levelRaw, attribute, atk, def, ot;
         /** Lower-case name + text, built once for searching. */
         public String search;
+        /** A Duel Hub original card (shipped with the mod), and the gacha pack named after it. */
+        public boolean original;
+        public String packId, packName;
         public long race, setcode;
         public String name = "", desc = "", descTh;
         /** The text to show: Thai when it exists and Thai is on. */
@@ -29,7 +32,7 @@ public final class CardDb {
         public int rscale() { return (levelRaw >> 16) & 0xff; }
         public boolean isMonster() { return (type & Ocg.TYPE_MONSTER) != 0; }
         /** A real card for decks: OCG/TCG/pre-release, not a token, anime, Rush or skill card. */
-        public boolean playable() { return (ot & 0x103) != 0 && (ot & 0x228) == 0 && (type & Ocg.TYPE_TOKEN) == 0 && (type & 0x7) != 0; }
+        public boolean playable() { return original || (ot & 0x103) != 0 && (ot & 0x228) == 0 && (type & Ocg.TYPE_TOKEN) == 0 && (type & 0x7) != 0; }
         /** Alternate artworks count as the same card for the 3-copies rule. */
         public int root() { return alias != 0 && Math.abs(alias - code) < 20 ? alias : code; }
         public boolean isExtra() { return (type & (Ocg.TYPE_FUSION | Ocg.TYPE_SYNCHRO | Ocg.TYPE_XYZ | Ocg.TYPE_LINK)) != 0; }
@@ -50,6 +53,7 @@ public final class CardDb {
         }
         for (Path f : files) if (Files.exists(f)) db.read(f);
         if (db.cards.isEmpty()) throw new IOException("no cards in " + dir);
+        db.addOriginals();
         return db;
     }
 
@@ -72,13 +76,36 @@ public final class CardDb {
         });
     }
 
+    /** The Duel Hub original cards (data/duelhub/originals.json in the mod). */
+    private void addOriginals() {
+        try (var in = CardDb.class.getResourceAsStream("/data/duelhub/originals.json")) {
+            if (in == null) return;
+            var arr = new com.google.gson.Gson().fromJson(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8), com.google.gson.JsonArray.class);
+            for (var el : arr) {
+                var o = el.getAsJsonObject();
+                Card c = new Card();
+                c.code = o.get("code").getAsInt(); c.type = o.get("type").getAsInt(); c.levelRaw = o.get("level").getAsInt();
+                c.attribute = o.get("attribute").getAsInt(); c.race = o.get("race").getAsLong(); c.atk = o.get("atk").getAsInt(); c.def = o.get("def").getAsInt();
+                c.name = o.get("name").getAsString(); c.desc = o.get("desc").getAsString();
+                if (o.has("descTh")) c.descTh = o.get("descTh").getAsString();
+                var st = o.getAsJsonArray("strings");
+                for (int i = 0; i < 16; i++) c.strings[i] = st != null && i < st.size() ? st.get(i).getAsString() : "";
+                c.original = true; c.ot = 0x20;
+                if (o.has("pack") && o.get("pack").isJsonObject()) { c.packId = o.getAsJsonObject("pack").get("id").getAsString(); c.packName = o.getAsJsonObject("pack").get("name").getAsString(); }
+                c.search = (c.name + "\n" + c.desc).toLowerCase(java.util.Locale.ROOT);
+                cards.put(c.code, c);
+                byName.put(c.name, c.code);
+            }
+        } catch (IOException | RuntimeException e) { com.duelhub.DuelHub.LOG.warn("original cards unreadable: {}", e.toString()); }
+    }
+
     /** Attaches the Thai texts (by passcode; alternate artworks use their original's). */
     public int attachThai(java.util.Map<Integer, String> th) {
         int n = 0;
         for (Card c : cards.values()) {
             String t = th.get(c.code);
             if (t == null && c.alias != 0) t = th.get(c.alias);
-            if (t != null) { c.descTh = t; n++; }
+            if (t != null && !c.original) { c.descTh = t; n++; }
         }
         return n;
     }
