@@ -43,6 +43,7 @@ public final class DataManager {
     private volatile String error;
     private volatile CardDb cards;
     private volatile Strings strings;
+    private volatile int thaiCards;
 
     public DataManager(Path gameDir) {
         this.dir = gameDir.resolve("duelhub");
@@ -57,6 +58,16 @@ public final class DataManager {
     public String error() { return error; }
     public CardDb cards() { return cards; }
     public Strings strings() { return strings; }
+    /** How many cards have Thai text (0 = no Thai file). */
+    public int thaiCards() { return thaiCards; }
+
+    /** Settings in <game>/duelhub/config.properties (thaiUrl = where to download th-cards.json.gz). */
+    public String config(String key) {
+        Properties p = new Properties();
+        try (var in = Files.newInputStream(dir.resolve("config.properties"))) { p.load(in); } catch (IOException ignored) {}
+        String v = p.getProperty(key, "").trim();
+        return v.isEmpty() ? null : v;
+    }
 
     public boolean installed() { return Files.exists(dir.resolve("data.properties")) && Files.exists(dir.resolve("cards.cdb")) && Files.exists(scriptsDir().resolve("utility.lua")); }
 
@@ -65,7 +76,9 @@ public final class DataManager {
         state = State.LOADING; step = "loading";
         return CompletableFuture.runAsync(() -> {
             try {
-                cards = CardDb.load(dir);
+                CardDb db = CardDb.load(dir);
+                thaiCards = db.attachThai(ThaiText.loadCards(dir));
+                cards = db;
                 strings = Strings.load(dir.resolve("strings.conf"));
                 state = State.READY;
             } catch (Exception e) { fail(e); }
@@ -87,6 +100,12 @@ public final class DataManager {
                 } catch (IOException listFailed) { DuelHub.LOG.warn("card set list unavailable: {}", listFailed.toString()); }
                 for (String f : cdbs) download(CDB_RAW + f, tmp.resolve(f));
                 step = "strings"; download(STRINGS, tmp.resolve("strings.conf"));
+                String thaiUrl = config("thaiUrl");
+                if (thaiUrl != null) { // optional: the Thai card texts, from wherever the player keeps them
+                    step = "thai";
+                    try { download(thaiUrl, tmp.resolve(ThaiText.FILE)); Files.move(tmp.resolve(ThaiText.FILE), dir.resolve(ThaiText.FILE), StandardCopyOption.REPLACE_EXISTING); }
+                    catch (IOException e) { DuelHub.LOG.warn("Thai card texts not downloaded: {}", e.toString()); }
+                }
                 step = "scripts"; Path zip = tmp.resolve("scripts.zip"); download(SCRIPTS_ZIP, zip);
                 step = "unpack"; Path scripts = tmp.resolve("scripts"); unzipScripts(zip, scripts);
                 if (!Files.exists(scripts.resolve("utility.lua"))) throw new IOException("the scripts download is incomplete");

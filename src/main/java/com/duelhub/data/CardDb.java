@@ -18,7 +18,9 @@ public final class CardDb {
     public static final class Card {
         public int code, alias, type, levelRaw, attribute, atk, def;
         public long race, setcode;
-        public String name = "", desc = "";
+        public String name = "", desc = "", descTh;
+        /** The text to show: Thai when it exists and Thai is on. */
+        public String text(boolean thai) { return thai && descTh != null ? descTh : desc; }
         public String[] strings = new String[16];
         public int level() { return levelRaw & 0xff; }
         public int lscale() { return (levelRaw >> 24) & 0xff; }
@@ -61,6 +63,17 @@ public final class CardDb {
             cards.put(code, c);
             if (!c.name.isEmpty()) { Integer old = byName.get(c.name); if (old == null || (cards.get(old).alias != 0 && c.alias == 0)) byName.put(c.name, code); }
         });
+    }
+
+    /** Attaches the Thai texts (by passcode; alternate artworks use their original's). */
+    public int attachThai(java.util.Map<Integer, String> th) {
+        int n = 0;
+        for (Card c : cards.values()) {
+            String t = th.get(c.code);
+            if (t == null && c.alias != 0) t = th.get(c.alias);
+            if (t != null) { c.descTh = t; n++; }
+        }
+        return n;
     }
 
     public Card get(int code) { return cards.get(code); }

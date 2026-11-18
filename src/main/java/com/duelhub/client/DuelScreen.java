@@ -523,6 +523,7 @@ public class DuelScreen extends Screen {
     }
 
     private void drawTopButtons(GuiGraphics g) {
+        button(g, width - 168, 4, 52, 14, Strings.thai ? "ไทย" : "EN", () -> { Strings.thai = !Strings.thai; int c = previewCode; previewCode = -1; showPreview(c); });
         button(g, width - 112, 4, 52, 14, Component.translatable("duelhub.ui.log").getString(), () -> showLog = !showLog);
         button(g, width - 56, 4, 52, 14, Component.translatable("duelhub.ui.leave").getString(), this::onClose);
     }
@@ -534,7 +535,7 @@ public class DuelScreen extends Screen {
         previewCode = code; previewScroll = 0;
         CardDb.Card c = db.get(code);
         String head = c == null ? "" : c.isMonster() ? (c.type & Ocg.TYPE_LINK) != 0 ? "LINK-" + c.level() + "  ATK " + c.atk : "Lv " + c.level() + "  ATK " + c.atk + " / DEF " + c.def : "";
-        String text = (c == null ? "" : c.name + "\n" + (head.isEmpty() ? "" : head + "\n") + "\n" + c.desc);
+        String text = (c == null ? "" : c.name + "\n" + (head.isEmpty() ? "" : head + "\n") + "\n" + c.text(Strings.thai));
         previewLines = font.split(Component.literal(text), previewW - 10);
     }
 

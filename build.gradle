@@ -36,6 +36,7 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testRuntimeOnly 'net.java.dev.jna:jna:5.14.0' // in the game it comes with Minecraft
+    testRuntimeOnly 'com.google.code.gson:gson:2.11.0' // same
 }
 
 test {

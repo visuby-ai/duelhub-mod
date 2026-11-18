@@ -9,6 +9,9 @@ import java.util.Map;
 /** EDOPro system strings (strings.conf, "!system id text") for questions and effect descriptions. */
 public final class Strings {
     private final Map<Integer, String> system = new HashMap<>();
+    private final Map<Integer, String> systemTh = ThaiText.loadSystem();
+    /** Thai for questions and hints (set by the screens). */
+    public static volatile boolean thai = true;
 
     public static Strings load(Path file) throws IOException {
         Strings s = new Strings();
@@ -21,7 +24,7 @@ public final class Strings {
         return s;
     }
 
-    public String system(int id) { return system.get(id); }
+    public String system(int id) { String t = thai ? systemTh.get(id) : null; return t != null ? t : system.get(id); }
 
     /** An effect / option description: (card code << 20) | string index, or a system string id. */
     public String describe(long desc, CardDb db) {
