@@ -35,9 +35,9 @@ public final class Avatars {
         ResourceLocation tex = code > 0 ? ClientData.images().get(code, CardImages.Size.SMALL) : null;
         if (tex != null) g.blit(tex, ix, iy, is, is, 20, 45, 128, 128, 168, 246); // the artwork box of the card picture
         else {
-            g.fill(ix, iy, ix + is, iy + is, 0xFFC9A85A);
+            g.fill(ix, iy, ix + is, iy + is, 0xFF2A3550);
             String l = name == null || name.isEmpty() ? "?" : name.substring(0, 1);
-            g.drawCenteredString(font, l, x + s / 2, y + s / 2 - 4, 0xFF1B1209);
+            g.drawCenteredString(font, l, x + s / 2, y + s / 2 - 4, 0xFFE6BD69);
         }
     }
 }

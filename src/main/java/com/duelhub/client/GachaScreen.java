@@ -79,7 +79,7 @@ public class GachaScreen extends HubScreen {
         Gacha gc = gacha();
         int sx = 8 + Math.min(160, width / 3) + 6;
         button(g, sx, TOP + 3, 90, 16, Component.translatable("duelhub.gacha.collection").getString(), () -> { showCollection = true; scroll = 0; search.visible = false; });
-        g.drawString(font, Component.translatable("duelhub.gacha.summary", gc.collection().opened, gc.collection().cards.size()), sx + 96, TOP + 7, MUTED, false);
+        g.drawString(font, clip(Component.translatable("duelhub.gacha.summary", gc.collection().opened, gc.collection().cards.size()).getString(), width - sx - 104), sx + 96, TOP + 7, MUTED, false);
         String q = query.trim().toLowerCase();
         List<Gacha.Pack> list = new ArrayList<>();
         for (Gacha.Pack p : gc.packs()) if (q.isEmpty() || p.name.toLowerCase().contains(q) || p.id.toLowerCase().contains(q)) list.add(p);

@@ -14,7 +14,7 @@ import java.util.List;
 
 /** The Duel tab: download the card data (first time), choose decks and AI level, coin toss, start. */
 public class DuelMenuScreen extends HubScreen {
-    private static int lastMine = 0, lastOpp = 1, lastLevel = 1;
+    private static int lastMine = 0, lastOpp = 1, lastLevel = 1, pickPlayer = 0;
     private static final String[] LEVELS = {"easy", "normal", "hard"};
 
     /** A deck to pick: your own (valid) decks first, then the AI's decks. */
@@ -75,6 +75,16 @@ public class DuelMenuScreen extends HubScreen {
         choice(g, cx, by + 44, "duelhub.menu.level", Component.translatable("duelhub.level." + LEVELS[lastLevel]).getString(), () -> lastLevel = (lastLevel + 1) % 3, () -> lastLevel = Math.floorMod(lastLevel - 1, 3));
         button(g, cx - 100, by + 70, 200, 20, Component.translatable("duelhub.menu.start").getString(), () -> { toss = 1; });
         g.drawCenteredString(font, Component.translatable("duelhub.menu.coin"), cx, by + 93, MUTED);
+        // duel another player on this server
+        var others = ClientNet.others();
+        if (!others.isEmpty()) {
+            pickPlayer = Math.floorMod(pickPlayer, others.size());
+            var target = others.get(pickPlayer);
+            int py = by + 126;
+            g.drawCenteredString(font, Component.translatable("duelhub.net.title"), cx, py, GOLD);
+            choice(g, cx, py + 12, "duelhub.net.player", target.getProfile().getName(), () -> pickPlayer++, () -> pickPlayer--);
+            button(g, cx - 100, py + 36, 200, 18, Component.translatable("duelhub.net.challenge").getString(), () -> ClientNet.challenge(target.getProfile().getId(), mine.get(lastMine).main(), mine.get(lastMine).extra()));
+        }
         button(g, cx - 100, by + 104, 98, 16, Component.translatable("duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
         button(g, cx + 2, by + 104, 98, 16, Component.translatable("duelhub.tab.decks").getString(), () -> minecraft.setScreen(new DeckScreen()));
     }

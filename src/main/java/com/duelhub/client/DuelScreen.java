@@ -28,7 +28,9 @@ public class DuelScreen extends Screen {
     private static final int GOLD = 0xFFE6BD69, TEXT = 0xFFE8EEF7, MUTED = 0xFF9FB3C8, PANEL = 0xEE0F1A2B, ZONE = 0x3346607F,
             GLOW = 0xFF7DFFA3, PICK = 0xFFFFD56B, RED = 0xFFFF6B6B;
 
-    private final DuelSession session;
+    private final com.duelhub.engine.Session session;
+    private final boolean online;
+    public com.duelhub.engine.Session session() { return session; }
     private final CardImages images = ClientData.images();
     private final CardDb db = ClientData.data().cards();
     private final Strings strings = ClientData.data().strings();
@@ -73,6 +75,7 @@ public class DuelScreen extends Screen {
     public DuelScreen(Duel.Config cfg, String myDeck, String level, int opponentFace) {
         super(Component.translatable("duelhub.menu.title"));
         this.session = new DuelSession(ClientData.data(), cfg);
+        this.online = false;
         this.myDeck = myDeck; this.level = level;
         com.duelhub.data.ProfileStore.Profile me = ClientData.profile().get();
         faces[0] = me.avatar; frames[0] = ProfileScreen.unlockedFrames().contains(me.frame) ? me.frame : "gold"; faces[1] = opponentFace;
@@ -84,7 +87,18 @@ public class DuelScreen extends Screen {
     public DuelScreen(com.duelhub.engine.ReplayData replay) {
         super(Component.translatable("duelhub.replay.title"));
         this.session = new DuelSession(ClientData.data(), replay);
+        this.online = false;
         this.myDeck = null; this.level = null; this.recorded = true;
+    }
+
+    /** A duel against another player on this server. */
+    public DuelScreen(RemoteSession remote) {
+        super(Component.translatable("duelhub.menu.title"));
+        this.session = remote;
+        this.online = true;
+        this.myDeck = null; this.level = "player";
+        com.duelhub.data.ProfileStore.Profile me = ClientData.profile().get();
+        faces[0] = me.avatar; frames[0] = ProfileScreen.unlockedFrames().contains(me.frame) ? me.frame : "gold";
     }
 
     // ---------------------------------------------------------------- layout
@@ -567,7 +581,8 @@ public class DuelScreen extends Screen {
         e.turns = s.turn();
         e.opponent = s.players()[1].name(); e.deck = myDeck; e.level = level;
         com.duelhub.engine.ReplayData r = session.finished();
-        r.mySeat = 0; r.opponent = e.opponent; r.myDeck = myDeck; r.level = level;
+        if (!online) r.mySeat = 0;
+        r.opponent = e.opponent; r.myDeck = myDeck; r.level = level;
         ClientData.history().add(e, r);
     }
 
@@ -588,7 +603,7 @@ public class DuelScreen extends Screen {
     private void drawTopButtons(GuiGraphics g) {
         button(g, width - 168, 4, 52, 14, Strings.thai ? "ไทย" : "EN", () -> { Strings.thai = !Strings.thai; int c = previewCode; previewCode = -1; showPreview(c); });
         button(g, width - 112, 4, 52, 14, Component.translatable("duelhub.ui.log").getString(), () -> showLog = !showLog);
-        button(g, width - 56, 4, 52, 14, Component.translatable("duelhub.ui.leave").getString(), () -> minecraft.setScreen(isReplayScreen() ? new HistoryScreen() : new DuelMenuScreen()));
+        button(g, width - 56, 4, 52, 14, Component.translatable("duelhub.ui.leave").getString(), () -> { if (online && snap != null && snap.winner() < 0) session.concede(); minecraft.setScreen(isReplayScreen() ? new HistoryScreen() : new DuelMenuScreen()); });
     }
 
     // ---------------------------------------------------------------- preview
@@ -644,5 +659,5 @@ public class DuelScreen extends Screen {
     public boolean isPauseScreen() { return false; }
 
     @Override
-    public void removed() { session.close(); }
+    public void removed() { if (!online) session.close(); }
 }

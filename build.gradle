@@ -43,6 +43,7 @@ test {
     useJUnitPlatform()
     // engine tests need the downloaded card data; see DEV_DATA in the tests
     systemProperty 'duelhub.devData', System.getProperty('duelhub.devData', '')
+    systemProperty 'duelhub.seedRun', System.getProperty('duelhub.seedRun', '')
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {

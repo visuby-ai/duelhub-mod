@@ -1,8 +1,15 @@
 package com.duelhub;
 
+import com.duelhub.net.DuelNet;
+import com.duelhub.server.ServerDuels;
 import com.mojang.logging.LogUtils;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
 
 @Mod(DuelHub.MODID)
@@ -12,5 +19,9 @@ public final class DuelHub {
 
     public DuelHub(IEventBus modBus) {
         ModContent.register(modBus);
+        modBus.addListener(DuelNet::register);
+        NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> ServerDuels.get().attach(e.getServer()));
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> ServerDuels.get().stopAll());
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> { if (e.getEntity() instanceof ServerPlayer p) ServerDuels.get().left(p); });
     }
 }

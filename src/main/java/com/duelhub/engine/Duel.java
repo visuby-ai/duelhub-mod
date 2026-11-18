@@ -217,6 +217,14 @@ public final class Duel implements AutoCloseable {
         return true;
     }
 
+    /** A player gives up (or left): the other one wins. */
+    public void forfeit(int seat) {
+        if (winner >= 0) return;
+        winner = 1 - seat; prompt = null;
+        addLog(cfg.names[seat] + " gives up — " + cfg.names[1 - seat] + " wins!");
+        version++;
+    }
+
     public boolean canUndo(int seat) {
         return !undoStack.isEmpty() && undoStack.get(undoStack.size() - 1)[0] == seat && winner < 0 && prompt != null && promptSeat == seat;
     }

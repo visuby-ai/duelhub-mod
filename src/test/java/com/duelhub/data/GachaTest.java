@@ -25,6 +25,8 @@ class GachaTest {
         Path dir = Files.createTempDirectory("gacha");
         Files.writeString(dir.resolve("packs.json"), new com.google.gson.Gson().toJson(packs));
         Files.writeString(dir.resolve("packs-theme.json"), new com.google.gson.Gson().toJson(themed));
+        String seed = System.getProperty("duelhub.seedRun", "");
+        if (!seed.isEmpty()) { Files.copy(dir.resolve("packs.json"), Path.of(seed, "packs.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); Files.copy(dir.resolve("packs-theme.json"), Path.of(seed, "packs-theme.json"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
         Gacha g = new Gacha(dir, db);
         assertEquals(Gacha.State.READY, g.state());
         Gacha.Pack skat = g.packs().get(0);

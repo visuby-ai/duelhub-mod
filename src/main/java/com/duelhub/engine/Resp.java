@@ -18,6 +18,9 @@ public final class Resp {
         W u64(long v) { for (int i = 0; i < 8; i++) write((int) (v >> (8 * i))); return this; }
     }
 
+    /** An answer as received from a player's game (the engine itself rejects nonsense). */
+    public static Resp raw(byte[] bytes) { if (bytes == null || bytes.length == 0 || bytes.length > 4096) throw new IllegalArgumentException("bad answer"); return new Resp(-1, bytes.clone()); }
+
     public static Resp idle(int action, int index) { return new Resp(Ocg.R_SELECT_IDLECMD, new W().i32(action | (Math.max(index, 0) << 16)).toByteArray()); }
     public static Resp battle(int action, int index) { return new Resp(Ocg.R_SELECT_BATTLECMD, new W().i32(action | (Math.max(index, 0) << 16)).toByteArray()); }
     public static Resp yesNo(int type, boolean yes) { return new Resp(type, new W().i32(yes ? 1 : 0).toByteArray()); }

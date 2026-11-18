@@ -13,6 +13,8 @@ import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
 public final class ClientEvents {
     private ClientEvents() {}
 
+    static { ClientNet.install(); } // duels between players: messages from the server
+
     /** A "Duel Hub" button on the title screen: duel, build decks and open packs without loading a world. */
     @SubscribeEvent
     public static void titleButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
