@@ -1,0 +1,22 @@
+# Pushing a version tag (v0.1.0) builds the mod from source and puts the jar on the Releases page.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build (the tests need card data, which is not in the repository)
+        run: sh ./gradlew assemble --console=plain
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/libs/duelhub-*.jar --title "Duel Hub $GITHUB_REF_NAME" --notes-file .github/release-notes.md --verify-tag
