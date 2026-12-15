@@ -88,7 +88,11 @@ public final class ServerDuels {
     private MinecraftServer server;
     private DataManager data;
 
-    public void attach(MinecraftServer s) { this.server = s; data(); } // start loading the cards now: rooms work at once
+    /** Starts loading the cards, so rooms work at once. A player's own world downloads nothing until somebody asks for a duel there. */
+    public void attach(MinecraftServer s) {
+        this.server = s;
+        if (s.isDedicatedServer() || new DataManager(FMLPaths.GAMEDIR.get()).installed()) data();
+    }
 
     /** The server's card data: downloaded once by itself (a dedicated server has nobody to ask). */
     private DataManager data() {
@@ -549,6 +553,7 @@ public final class ServerDuels {
 
     /** Closes rooms whose duel ended long ago (nobody asked for a rematch). */
     public void tick() {
+        if (data == null && new DataManager(FMLPaths.GAMEDIR.get()).installed()) data(); // the host just downloaded it from the menu
         long now = System.currentTimeMillis();
         for (Game g : new ArrayList<>(games.values())) if (g.over && now - g.overAt > 10 * 60_000) close(g);
         rooms.values().removeIf(r -> now - r.at() > ROOM_LIFETIME);

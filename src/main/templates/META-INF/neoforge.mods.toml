@@ -10,8 +10,9 @@ displayName="${mod_name}"
 authors="Duel Hub"
 description='''
 A card duel table for Minecraft, running the open-source EDOPro rules engine (ygopro-core).
-No card data or card pictures are included: on first use the mod asks before downloading them
-from Project Ignis (card scripts and database) and YGOPRODeck (card pictures).
+No card data or card pictures are included. They are downloaded from Project Ignis (card scripts and database)
+and YGOPRODeck (card pictures) when you ask for it. A dedicated server downloads the card data when it starts;
+a world you host, when somebody first asks for a duel between players there.
 Not affiliated with or endorsed by Konami.
 '''
 
