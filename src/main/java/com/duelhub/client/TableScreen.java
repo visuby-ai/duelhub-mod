@@ -31,10 +31,10 @@ public class TableScreen extends HubScreen {
     @Override
     protected void init() {
         super.init();
-        codeBox = addRenderableWidget(new EditBox(font, width / 2 - 50, height / 2 + 58, 100, 18, Component.translatable("duelhub.room.code")));
+        codeBox = addRenderableWidget(new EditBox(font, width / 2 - 50, height / 2 + 58, 100, 18, Tr.t("duelhub.room.code")));
         codeBox.setMaxLength(4);
         codeBox.setFilter(s -> s.matches("\\d{0,4}"));
-        codeBox.setHint(Component.translatable("duelhub.room.codeHint"));
+        codeBox.setHint(Tr.t("duelhub.room.codeHint"));
         codeBox.visible = needsCode();
     }
 
@@ -49,43 +49,43 @@ public class TableScreen extends HubScreen {
     @Override
     protected void renderTab(GuiGraphics g, int mx, int my, float pt) {
         int cx = width / 2, y = height / 2 - 70, w = 240, x = cx - w / 2;
-        g.drawCenteredString(font, Component.translatable("duelhub.table.title"), cx, y, GOLD);
-        if (db() == null) { g.drawCenteredString(font, Component.translatable("duelhub.menu.needData"), cx, y + 20, RED); return; }
+        g.drawCenteredString(font, Tr.t("duelhub.table.title"), cx, y, GOLD);
+        if (db() == null) { g.drawCenteredString(font, Tr.t("duelhub.menu.needData"), cx, y + 20, RED); return; }
         load();
-        if (decks.isEmpty()) { g.drawCenteredString(font, Component.translatable("duelhub.menu.noDecks"), cx, y + 20, RED); return; }
+        if (decks.isEmpty()) { g.drawCenteredString(font, Tr.t("duelhub.menu.noDecks"), cx, y + 20, RED); return; }
         pickDeck = Math.floorMod(pickDeck, decks.size());
         int[] main = (int[]) decks.get(pickDeck)[1], extra = (int[]) decks.get(pickDeck)[2];
         boolean mine = room != null && room.get("mine").getAsBoolean();
 
         if (room != null && !mine) {
-            g.drawCenteredString(font, Component.translatable("duelhub.table.waiting", room.get("host").getAsString()), cx, y + 16, TEXT);
-            if (room.has("banlist")) g.drawCenteredString(font, Component.translatable("duelhub.net.banlistTag", room.get("banlist").getAsString()), cx, y + 28, MUTED);
+            g.drawCenteredString(font, Tr.t("duelhub.table.waiting", room.get("host").getAsString()), cx, y + 16, TEXT);
+            if (room.has("banlist")) g.drawCenteredString(font, Tr.t("duelhub.net.banlistTag", room.get("banlist").getAsString()), cx, y + 28, MUTED);
         } else if (mine) {
-            g.drawCenteredString(font, Component.translatable("duelhub.room.waiting"), cx, y + 16, TEXT);
-            if (room.has("code")) g.drawCenteredString(font, Component.translatable("duelhub.room.yourCode").getString() + " " + room.get("code").getAsString(), cx, y + 28, GOLD);
-        } else g.drawCenteredString(font, Component.translatable("duelhub.table.free"), cx, y + 16, MUTED);
+            g.drawCenteredString(font, Tr.t("duelhub.room.waiting"), cx, y + 16, TEXT);
+            if (room.has("code")) g.drawCenteredString(font, Tr.t("duelhub.room.yourCode").getString() + " " + room.get("code").getAsString(), cx, y + 28, GOLD);
+        } else g.drawCenteredString(font, Tr.t("duelhub.table.free"), cx, y + 16, MUTED);
 
         if (mine) {
-            button(g, x, y + 50, w, 20, Component.translatable("duelhub.room.close").getString(), () -> { ClientNet.closeRoom(); onClose(); });
+            button(g, x, y + 50, w, 20, Tr.t("duelhub.room.close").getString(), () -> { ClientNet.closeRoom(); onClose(); });
             return;
         }
-        choice(g, x, y + 42, w, Component.translatable("duelhub.menu.yourDeck").getString() + ": " + decks.get(pickDeck)[0], () -> pickDeck++, () -> pickDeck--);
+        choice(g, x, y + 42, w, Tr.t("duelhub.menu.yourDeck").getString() + ": " + decks.get(pickDeck)[0], () -> pickDeck++, () -> pickDeck--);
         if (room == null) {
             List<String> bans = new ArrayList<>(); bans.add(null);
             for (var b : ClientData.data().banlists().all()) bans.add(b.id());
             pickBanlist = Math.floorMod(pickBanlist, bans.size());
             String ban = bans.get(pickBanlist);
-            choice(g, x, y + 64, w, Component.translatable("duelhub.net.banlist").getString() + ": " + (ban == null ? Component.translatable("duelhub.net.noBanlist").getString() : ClientData.data().banlists().get(ban).title()), () -> pickBanlist++, () -> pickBanlist--);
+            choice(g, x, y + 64, w, Tr.t("duelhub.net.banlist").getString() + ": " + (ban == null ? Tr.t("duelhub.net.noBanlist").getString() : ClientData.data().banlists().get(ban).title()), () -> pickBanlist++, () -> pickBanlist--);
             if (ban != null) {
                 List<Integer> all = new ArrayList<>(); for (int c : main) all.add(c); for (int c : extra) all.add(c);
                 List<String> over = Banlists.over(ClientData.data().banlists().get(ban), all, db());
-                if (!over.isEmpty()) g.drawCenteredString(font, clip(Component.translatable("duelhub.net.overBanlist", String.join(", ", over)).getString(), width - 20), cx, y + 88, RED);
+                if (!over.isEmpty()) g.drawCenteredString(font, clip(Tr.t("duelhub.net.overBanlist", String.join(", ", over)).getString(), width - 20), cx, y + 88, RED);
             }
-            button(g, x, y + 100, w / 2 - 2, 20, Component.translatable("duelhub.table.sit").getString(), () -> { ClientNet.createRoom(main, extra, ban, false, table); onClose(); });
-            button(g, x + w / 2 + 2, y + 100, w / 2 - 2, 20, Component.translatable("duelhub.table.sitPrivate").getString(), () -> { ClientNet.createRoom(main, extra, ban, true, table); onClose(); });
+            button(g, x, y + 100, w / 2 - 2, 20, Tr.t("duelhub.table.sit").getString(), () -> { ClientNet.createRoom(main, extra, ban, false, table); onClose(); });
+            button(g, x + w / 2 + 2, y + 100, w / 2 - 2, 20, Tr.t("duelhub.table.sitPrivate").getString(), () -> { ClientNet.createRoom(main, extra, ban, true, table); onClose(); });
         } else {
-            if (needsCode()) g.drawCenteredString(font, Component.translatable("duelhub.table.needCode"), cx, height / 2 + 46, MUTED);
-            button(g, x, y + 100, w, 20, Component.translatable("duelhub.table.join").getString(), () -> {
+            if (needsCode()) g.drawCenteredString(font, Tr.t("duelhub.table.needCode"), cx, height / 2 + 46, MUTED);
+            button(g, x, y + 100, w, 20, Tr.t("duelhub.table.join").getString(), () -> {
                 if (needsCode()) { if (codeBox.getValue().length() != 4) return; ClientNet.joinRoom(null, codeBox.getValue(), main, extra); }
                 else ClientNet.joinRoom(room.get("id").getAsString(), null, main, extra);
                 onClose();

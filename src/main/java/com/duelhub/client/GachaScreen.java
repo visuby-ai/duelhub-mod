@@ -42,8 +42,8 @@ public class GachaScreen extends HubScreen {
 
     @Override
     protected void init() {
-        search = addRenderableWidget(new EditBox(font, 8, TOP + 3, Math.min(160, width / 3), 16, Component.translatable("duelhub.gacha.search")));
-        search.setHint(Component.translatable("duelhub.gacha.search"));
+        search = addRenderableWidget(new EditBox(font, 8, TOP + 3, Math.min(160, width / 3), 16, Tr.t("duelhub.gacha.search")));
+        search.setHint(Tr.t("duelhub.gacha.search"));
         search.setValue(query);
         search.setResponder(s -> { query = s; scroll = 0; });
         search.visible = pulls == null;
@@ -54,17 +54,17 @@ public class GachaScreen extends HubScreen {
     @Override
     protected void renderTab(GuiGraphics g, int mx, int my, float pt) {
         Gacha gc = gacha();
-        if (gc == null) { g.drawCenteredString(font, Component.translatable("duelhub.gacha.needCards"), width / 2, height / 2, MUTED); return; }
+        if (gc == null) { g.drawCenteredString(font, Tr.t("duelhub.gacha.needCards"), width / 2, height / 2, MUTED); return; }
         if (pulls != null) return; // the opening is drawn on top (afterRender)
         switch (gc.state()) {
             case MISSING, FAILED -> {
                 int y = height / 2 - 30;
-                for (var l : font.split(gc.state() == Gacha.State.FAILED ? Component.translatable("duelhub.menu.failed", gc.error()) : Component.translatable("duelhub.gacha.needPacks"), Math.min(360, width - 40)))
+                for (var l : font.split(gc.state() == Gacha.State.FAILED ? Tr.t("duelhub.menu.failed", gc.error()) : Tr.t("duelhub.gacha.needPacks"), Math.min(360, width - 40)))
                     { g.drawCenteredString(font, l, width / 2, y, 0xFFCFDCEC); y += 11; }
-                button(g, width / 2 - 100, y + 8, 200, 20, Component.translatable("duelhub.gacha.download").getString(), () -> gc.buildAsync(db()));
+                button(g, width / 2 - 100, y + 8, 200, 20, Tr.t("duelhub.gacha.download").getString(), () -> gc.buildAsync(db()));
             }
             case BUILDING -> {
-                g.drawCenteredString(font, Component.translatable("duelhub.gacha.building"), width / 2, height / 2 - 10, TEXT);
+                g.drawCenteredString(font, Tr.t("duelhub.gacha.building"), width / 2, height / 2 - 10, TEXT);
                 int x = (int) (System.currentTimeMillis() / 6 % 180);
                 g.fill(width / 2 - 100, height / 2 + 4, width / 2 + 100, height / 2 + 10, 0xFF1B2433);
                 g.fill(width / 2 - 100 + x, height / 2 + 4, width / 2 - 80 + x, height / 2 + 10, GOLD);
@@ -78,8 +78,8 @@ public class GachaScreen extends HubScreen {
     private void packs(GuiGraphics g) {
         Gacha gc = gacha();
         int sx = 8 + Math.min(160, width / 3) + 6;
-        button(g, sx, TOP + 3, 90, 16, Component.translatable("duelhub.gacha.collection").getString(), () -> { showCollection = true; scroll = 0; search.visible = false; });
-        g.drawString(font, clip(Component.translatable("duelhub.gacha.summary", gc.collection().opened, gc.collection().cards.size()).getString(), width - sx - 104), sx + 96, TOP + 7, MUTED, false);
+        button(g, sx, TOP + 3, 90, 16, Tr.t("duelhub.gacha.collection").getString(), () -> { showCollection = true; scroll = 0; search.visible = false; });
+        g.drawString(font, clip(Tr.t("duelhub.gacha.summary", gc.collection().opened, gc.collection().cards.size()).getString(), width - sx - 104), sx + 96, TOP + 7, MUTED, false);
         String q = query.trim().toLowerCase();
         List<Gacha.Pack> list = new ArrayList<>();
         for (Gacha.Pack p : gc.packs()) if (q.isEmpty() || p.name.toLowerCase().contains(q) || p.id.toLowerCase().contains(q)) list.add(p);
@@ -114,8 +114,8 @@ public class GachaScreen extends HubScreen {
         int[] count = new int[4];
         for (int t : p.tiers) count[t]++;
         g.drawString(font, clip(p.id + " · " + p.size() + " · UR " + count[3] + " · SR " + count[2] + " · R " + count[1] + " · N " + count[0], w - 8), x + 4, y + 15, MUTED, false);
-        g.drawString(font, Component.translatable("duelhub.gacha.owned", gc.owned(p), p.size()), x + 4, y + 26, TEXT, false);
-        button(g, x + 4, y + 38, w - 8, 18, Component.translatable("duelhub.gacha.open").getString(), () -> startOpening(p));
+        g.drawString(font, Tr.t("duelhub.gacha.owned", gc.owned(p), p.size()), x + 4, y + 26, TEXT, false);
+        button(g, x + 4, y + 38, w - 8, 18, Tr.t("duelhub.gacha.open").getString(), () -> startOpening(p));
         List<Integer> codes = new ArrayList<>();
         for (int c : p.codes) codes.add(c);
         int[] mark = new int[codes.size()];
@@ -127,9 +127,9 @@ public class GachaScreen extends HubScreen {
 
     private void collection(GuiGraphics g) {
         Gacha gc = gacha();
-        button(g, 8, TOP + 3, 90, 16, Component.translatable("duelhub.gacha.packs").getString(), () -> { showCollection = false; scroll = 0; search.visible = true; });
+        button(g, 8, TOP + 3, 90, 16, Tr.t("duelhub.gacha.packs").getString(), () -> { showCollection = false; scroll = 0; search.visible = true; });
         String[] f = {"duelhub.gacha.all", "duelhub.gacha.foil", "duelhub.gacha.rainbow"};
-        button(g, 102, TOP + 3, 80, 16, Component.translatable(f[collectionFilter]).getString(), () -> { collectionFilter = (collectionFilter + 1) % 3; scroll = 0; });
+        button(g, 102, TOP + 3, 80, 16, Tr.t(f[collectionFilter]).getString(), () -> { collectionFilter = (collectionFilter + 1) % 3; scroll = 0; });
         List<Integer> codes = new ArrayList<>();
         int foil = 0, rainbow = 0;
         for (var e : gc.collection().cards.entrySet()) {
@@ -138,7 +138,7 @@ public class GachaScreen extends HubScreen {
             if (collectionFilter == 0 || c[collectionFilter] > 0) codes.add(e.getKey());
         }
         codes.sort(java.util.Comparator.comparing(c -> db().name(c)));
-        g.drawString(font, Component.translatable("duelhub.gacha.colInfo", gc.collection().cards.size(), foil, rainbow), 188, TOP + 7, MUTED, false);
+        g.drawString(font, Tr.t("duelhub.gacha.colInfo", gc.collection().cards.size(), foil, rainbow), 188, TOP + 7, MUTED, false);
         int[] mark = new int[codes.size()];
         for (int i = 0; i < mark.length; i++) { int[] c = gc.collection().cards.get(codes.get(i)); mark[i] = c[2] > 0 ? rainbowColor(i) : c[1] > 0 ? 0xFFCFE6FF : 0; }
         int pw = Math.max(110, width / 4);
@@ -183,7 +183,7 @@ public class GachaScreen extends HubScreen {
             card(g, selected.cover, x, y, w, h);
             g.pose().popPose();
             g.drawCenteredString(font, selected.name, width / 2, y + h + 6, GOLD);
-            g.drawCenteredString(font, Component.translatable("duelhub.gacha.tear"), width / 2, y + h + 18, MUTED);
+            g.drawCenteredString(font, Tr.t("duelhub.gacha.tear"), width / 2, y + h + 18, MUTED);
             hits.add(new Hit(0, 0, width, height, () -> { torn = true; tornAt = now; sound(best == 3 ? SoundEvents.ENDER_EYE_DEATH : SoundEvents.BOOK_PAGE_TURN, 1.2f); }, null, 0));
         } else {
             // eight cards in a row
@@ -215,7 +215,7 @@ public class GachaScreen extends HubScreen {
             }
             boolean all = true;
             for (boolean o : open) all &= o;
-            if (!all) button(g, width / 2 - 60, height - 30, 120, 18, Component.translatable("duelhub.gacha.flipAll").getString(), this::flipAll);
+            if (!all) button(g, width / 2 - 60, height - 30, 120, 18, Tr.t("duelhub.gacha.flipAll").getString(), this::flipAll);
             else summary(g, y + h + 18);
         }
         if (spot != null) spotlight(g, now);
@@ -246,11 +246,11 @@ public class GachaScreen extends HubScreen {
     private void summary(GuiGraphics g, int y) {
         long fresh = pulls.stream().filter(Gacha.Pull::isNew).count();
         Gacha.Pull best = pulls.stream().max(java.util.Comparator.comparingInt(Gacha.Pull::tier)).orElse(pulls.get(0));
-        g.drawCenteredString(font, Component.translatable("duelhub.gacha.done", fresh, db().name(best.code()), Gacha.TIERS[best.tier()]), width / 2, y, TEXT);
-        if (!framesGained.isEmpty()) g.drawCenteredString(font, Component.translatable("duelhub.gacha.frames", String.join(", ", framesGained.stream().map(f -> Component.translatable("duelhub.frame." + f).getString()).toList())), width / 2, y + 12, GOLD);
+        g.drawCenteredString(font, Tr.t("duelhub.gacha.done", fresh, db().name(best.code()), Gacha.TIERS[best.tier()]), width / 2, y, TEXT);
+        if (!framesGained.isEmpty()) g.drawCenteredString(font, Tr.t("duelhub.gacha.frames", String.join(", ", framesGained.stream().map(f -> Tr.t("duelhub.frame." + f).getString()).toList())), width / 2, y + 12, GOLD);
         int by = y + (framesGained.isEmpty() ? 16 : 28);
-        button(g, width / 2 - 124, by, 120, 18, Component.translatable("duelhub.gacha.again").getString(), () -> startOpening(selected));
-        button(g, width / 2 + 4, by, 120, 18, Component.translatable("duelhub.gacha.back").getString(), () -> { pulls = null; search.visible = !showCollection; });
+        button(g, width / 2 - 124, by, 120, 18, Tr.t("duelhub.gacha.again").getString(), () -> startOpening(selected));
+        button(g, width / 2 + 4, by, 120, 18, Tr.t("duelhub.gacha.back").getString(), () -> { pulls = null; search.visible = !showCollection; });
     }
 
     /** UR / rainbow: the card big in the middle, light rays turning behind it. */
@@ -277,7 +277,7 @@ public class GachaScreen extends HubScreen {
         else card(g, spot.code(), cx - w / 2, cy - h / 2, w, h);
         shine(g, spot, cx - w / 2, cy - h / 2, w, h, now);
         g.drawCenteredString(font, db().name(spot.code()), cx, cy + h / 2 + 6, 0xFFFFF4D6);
-        g.drawCenteredString(font, Gacha.TIERS[spot.tier()] + (rb ? " · " + Component.translatable("duelhub.gacha.rainbow").getString() : "") + (spot.isNew() ? " · NEW!" : ""), cx, cy + h / 2 + 18, 0xFFE9B8FF);
+        g.drawCenteredString(font, Gacha.TIERS[spot.tier()] + (rb ? " · " + Tr.t("duelhub.gacha.rainbow").getString() : "") + (spot.isNew() ? " · NEW!" : ""), cx, cy + h / 2 + 18, 0xFFE9B8FF);
         hits.add(new Hit(0, 0, width, height, () -> spot = null, null, 0));
     }
 

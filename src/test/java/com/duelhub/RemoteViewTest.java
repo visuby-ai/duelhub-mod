@@ -26,7 +26,7 @@ class RemoteViewTest {
         Gson gson = new Gson();
         try (Duel d = new Duel(lib, db, scripts, cfg)) {
             d.start();
-            int answered = 0;
+            int answered = 0, secrets = 0;
             for (int step = 0; step < 300 && d.winner < 0; step++) {
                 for (int s = 0; s < 2; s++) {
                     DuelSession.Snapshot snap = gson.fromJson(gson.toJson(DuelSession.build(d, s, false, -1, 0, null)), DuelSession.Snapshot.class);
@@ -35,13 +35,18 @@ class RemoteViewTest {
                     assertTrue(snap.players()[0].hand().stream().noneMatch(DuelSession.CardView::hidden), "your hand is shown");
                     assertEquals(d.promptSeat == s && d.winner < 0, snap.myPrompt());
                     if (!snap.myPrompt()) assertNull(snap.prompt(), "no peeking at the other's options");
+                    for (Duel.Event e : snap.feed()) if (e.kind().equals("move") && e.to() != null && e.from() != null && e.from().location() == Ocg.DECK) {
+                        boolean secret = e.to().controller() == 1 && (e.to().location() == Ocg.HAND || e.to().location() == Ocg.SZONE && (e.to().position() & Ocg.FACEDOWN) != 0);
+                        if (secret) { assertEquals(0, e.code(), "cards the other player adds or Sets stay secret in the animations"); secrets++; }
+                        else if (e.to().controller() == 0) { assertNotEquals(0, e.code(), "your own cards are named"); }
+                    }
                 }
                 // the player asked answers like the AI would, through raw bytes (as a client sends them)
                 Resp r = d.helperAnswer();
                 assertTrue(d.respond(d.promptSeat, Resp.raw(r.bytes)) || d.retry);
                 answered++;
             }
-            System.out.println("answers through raw bytes: " + answered + ", winner " + d.winner + ", turn " + d.turn);
+            System.out.println("answers through raw bytes: " + answered + ", winner " + d.winner + ", turn " + d.turn + ", hidden moves " + secrets);
             d.forfeit(0);
         }
     }

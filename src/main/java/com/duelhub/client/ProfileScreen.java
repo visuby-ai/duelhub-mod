@@ -53,11 +53,11 @@ public class ProfileScreen extends HubScreen {
             ProfileStore.Profile p = ClientData.profile().get();
             draft = new ProfileStore.Profile(); draft.title = p.title; draft.avatar = p.avatar; draft.frame = p.frame;
         }
-        title = addRenderableWidget(new EditBox(font, 96, TOP + 30, Math.min(200, width - 110), 16, Component.translatable("duelhub.profile.title")));
-        title.setMaxLength(24); title.setValue(draft.title); title.setHint(Component.translatable("duelhub.profile.titleHint"));
+        title = addRenderableWidget(new EditBox(font, 96, TOP + 30, Math.min(200, width - 110), 16, Tr.t("duelhub.profile.title")));
+        title.setMaxLength(24); title.setValue(draft.title); title.setHint(Tr.t("duelhub.profile.titleHint"));
         title.setResponder(s -> draft.title = s);
-        search = addRenderableWidget(new EditBox(font, 8, TOP + 150, 160, 16, Component.translatable("duelhub.db.search")));
-        search.setHint(Component.translatable("duelhub.profile.searchHint"));
+        search = addRenderableWidget(new EditBox(font, 8, TOP + 150, 160, 16, Tr.t("duelhub.db.search")));
+        search.setHint(Tr.t("duelhub.profile.searchHint"));
         search.setResponder(s -> { query = s; refresh(); });
         refresh();
     }
@@ -82,11 +82,11 @@ public class ProfileScreen extends HubScreen {
         g.drawString(font, name, 96, TOP + 10, GOLD, false);
         List<HistoryStore.Entry> h = ClientData.history().all();
         long win = h.stream().filter(e -> "win".equals(e.result)).count();
-        if (!h.isEmpty()) g.drawString(font, Component.translatable("duelhub.hist.stats", h.size(), win, h.stream().filter(e -> "lose".equals(e.result)).count(), Math.round(100.0 * win / h.size())), 96, TOP + 52, MUTED, false);
-        button(g, 96, TOP + 66, 70, 16, Component.translatable("duelhub.deck.save").getString(), () -> ClientData.profile().save(draft));
-        if (draft.avatar != 0) button(g, 170, TOP + 66, 90, 16, Component.translatable("duelhub.profile.noPicture").getString(), () -> draft.avatar = 0);
+        if (!h.isEmpty()) g.drawString(font, Tr.t("duelhub.hist.stats", h.size(), win, h.stream().filter(e -> "lose".equals(e.result)).count(), Math.round(100.0 * win / h.size())), 96, TOP + 52, MUTED, false);
+        button(g, 96, TOP + 66, 70, 16, Tr.t("duelhub.deck.save").getString(), () -> ClientData.profile().save(draft));
+        if (draft.avatar != 0) button(g, 170, TOP + 66, 90, 16, Tr.t("duelhub.profile.noPicture").getString(), () -> draft.avatar = 0);
         // frames
-        g.drawString(font, Component.translatable("duelhub.profile.frames", unlocked.size(), Avatars.FRAMES.length), 8, TOP + 96, TEXT, false);
+        g.drawString(font, Tr.t("duelhub.profile.frames", unlocked.size(), Avatars.FRAMES.length), 8, TOP + 96, TEXT, false);
         int fx = 8;
         for (String f : Avatars.FRAMES) {
             boolean ok = unlocked.contains(f);
@@ -94,7 +94,7 @@ public class ProfileScreen extends HubScreen {
             if (!ok) g.fill(fx, TOP + 108, fx + 28, TOP + 136, 0xA0000000);
             if (f.equals(draft.frame)) outline(g, fx, TOP + 108, 28, 28, GOLD);
             int[] p = progress(f);
-            String tip = Component.translatable("duelhub.frame." + f).getString() + (ok ? "" : " · " + Component.translatable("duelhub.frameHow." + f).getString() + (p[1] > 1 ? " (" + p[0] + "/" + p[1] + ")" : ""));
+            String tip = Tr.t("duelhub.frame." + f).getString() + (ok ? "" : " · " + Tr.t("duelhub.frameHow." + f).getString() + (p[1] > 1 ? " (" + p[0] + "/" + p[1] + ")" : ""));
             if (mx >= fx && mx < fx + 28 && my >= TOP + 108 && my < TOP + 136) g.drawString(font, clip(tip, width - 16), 8, TOP + 138, ok ? GOLD : MUTED, false);
             hits.add(new Hit(fx, TOP + 108, 28, 28, ok ? () -> draft.frame = f : () -> {}, null, 0));
             fx += 32;

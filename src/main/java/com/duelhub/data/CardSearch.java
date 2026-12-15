@@ -26,6 +26,32 @@ public final class CardSearch {
 
     public int size() { return base.size(); }
 
+    /** Everything a search can ask for (0 / -1 = any). */
+    public static final class Query {
+        public String text = "";
+        public Kind kind = Kind.ALL;
+        public int attribute, monsterType, levelMin = -1, levelMax = -1, atkMin = -1, atkMax = -1;
+        public Sort sort = Sort.TYPE;
+        public boolean reverse;
+        public boolean filtered() { return kind != Kind.ALL || attribute != 0 || monsterType != 0 || levelMin >= 0 || levelMax >= 0 || atkMin >= 0 || atkMax >= 0; }
+        public void clearFilters() { kind = Kind.ALL; attribute = monsterType = 0; levelMin = levelMax = atkMin = atkMax = -1; }
+    }
+    /** Kinds of monster for the filter: type bit, name. */
+    public static final int[] MONSTER_BITS = {0, 0x10, 0x20, 0x80, 0x40, 0x2000, 0x800000, 0x1000000, 0x4000000, 0x1000};
+    public static final String[] MONSTER_NAMES = {"", "Normal", "Effect", "Ritual", "Fusion", "Synchro", "Xyz", "Pendulum", "Link", "Tuner"};
+
+    public List<CardDb.Card> find(Query q) {
+        List<CardDb.Card> out = new ArrayList<>();
+        for (CardDb.Card c : find(q.text, q.kind, q.attribute, q.sort)) {
+            if (q.monsterType != 0 && (!c.isMonster() || (c.type & MONSTER_BITS[q.monsterType]) == 0)) continue;
+            if ((q.levelMin >= 0 || q.levelMax >= 0) && (!c.isMonster() || c.level() < q.levelMin || q.levelMax >= 0 && c.level() > q.levelMax)) continue;
+            if ((q.atkMin >= 0 || q.atkMax >= 0) && (!c.isMonster() || c.atk < Math.max(0, q.atkMin) || q.atkMax >= 0 && c.atk > q.atkMax)) continue;
+            out.add(c);
+        }
+        if (q.reverse) java.util.Collections.reverse(out);
+        return out;
+    }
+
     public List<CardDb.Card> find(String text, Kind kind, int attribute, Sort sort) {
         String q = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
         List<CardDb.Card> out = new ArrayList<>();

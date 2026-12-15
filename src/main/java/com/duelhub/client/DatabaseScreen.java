@@ -11,10 +11,8 @@ import java.util.List;
 
 /** The card database: search, filter and read every card. */
 public class DatabaseScreen extends HubScreen {
-    static String lastQuery = "";
-    static CardSearch.Kind lastKind = CardSearch.Kind.ALL;
-    static int lastAttr = 0;
-    static CardSearch.Sort lastSort = CardSearch.Sort.TYPE;
+    private static final CardSearch.Query query = new CardSearch.Query();
+    private static boolean filtersOpen;
 
     private EditBox search;
     private List<Integer> results = List.of();
@@ -26,17 +24,17 @@ public class DatabaseScreen extends HubScreen {
 
     @Override
     protected void init() {
-        search = addRenderableWidget(new EditBox(font, 8, TOP + 3, Math.max(80, width - Math.max(110, width / 4) - 28), 16, Component.translatable("duelhub.db.search")));
-        search.setHint(Component.translatable("duelhub.db.search"));
-        search.setValue(lastQuery);
-        search.setResponder(s -> { lastQuery = s; typedAt = System.currentTimeMillis(); dirty = true; });
+        search = addRenderableWidget(new EditBox(font, 8, TOP + 3, Math.max(80, width - Math.max(110, width / 4) - 28), 16, Tr.t("duelhub.db.search")));
+        search.setHint(Tr.t("duelhub.db.search"));
+        search.setValue(query.text);
+        search.setResponder(s -> { query.text = s; typedAt = System.currentTimeMillis(); dirty = true; });
         setInitialFocus(search);
     }
 
     private void refresh() {
         CardSearch s = ClientData.search();
         if (s == null) return;
-        List<CardDb.Card> found = s.find(lastQuery, lastKind, lastAttr, lastSort);
+        List<CardDb.Card> found = s.find(query);
         total = found.size();
         List<Integer> codes = new ArrayList<>(found.size());
         for (CardDb.Card c : found) codes.add(c.code);
@@ -48,18 +46,17 @@ public class DatabaseScreen extends HubScreen {
     @Override
     protected void renderTab(GuiGraphics g, int mx, int my, float pt) {
         if (dirty && System.currentTimeMillis() - typedAt > 150) refresh(); // search after typing pauses
-        int pw = Math.max(110, width / 4), gx = 8, gy = TOP + 50, gw = width - pw - 20, gh = height - gy - 6;
-        int fx = 8, fy = TOP + 23, fw = Math.max(40, (gw - 8) / 3);
-        String kind = Component.translatable("duelhub.db.kind." + lastKind.name().toLowerCase()).getString();
-        button(g, fx, fy, fw, 14, kind, () -> { lastKind = CardSearch.Kind.values()[(lastKind.ordinal() + 1) % CardSearch.Kind.values().length]; dirty = true; });
-        String attr = lastAttr == 0 ? Component.translatable("duelhub.db.anyAttr").getString() : CardSearch.attribute(lastAttr);
-        button(g, fx + fw + 4, fy, fw, 14, attr, () -> { lastAttr = lastAttr == 0 ? 1 : lastAttr >= 64 ? 0 : lastAttr << 1; dirty = true; });
-        String sort = Component.translatable("duelhub.db.sort." + lastSort.name().toLowerCase()).getString();
-        button(g, fx + 2 * (fw + 4), fy, fw, 14, sort, () -> { lastSort = CardSearch.Sort.values()[(lastSort.ordinal() + 1) % CardSearch.Sort.values().length]; dirty = true; });
-        g.drawString(font, Component.translatable("duelhub.db.count", total), 8, TOP + 40, MUTED, false);
+        int pw = Math.max(110, width / 4), gx = 8, gw = width - pw - 20, fy = TOP + 23, fw = Math.max(40, (gw - 8) / 3);
+        button(g, 8, fy, fw, 14, Tr.s("duelhub.deck.filter") + (query.filtered() ? " •" : ""), () -> filtersOpen = !filtersOpen);
+        button(g, 8 + fw + 4, fy, fw, 14, Tr.s("duelhub.db.sort." + query.sort.name().toLowerCase()) + (query.reverse ? " ▲" : " ▼"),
+                () -> { query.sort = CardSearch.Sort.values()[(query.sort.ordinal() + 1) % CardSearch.Sort.values().length]; dirty = true; }, () -> { query.reverse = !query.reverse; dirty = true; });
+        g.drawString(font, clip(Tr.s("duelhub.db.count", total), fw), 8 + 2 * (fw + 4), fy + 3, MUTED, false);
+        int gy = TOP + 42;
+        if (filtersOpen) gy += filters(g, gx, gy, gw, query, () -> dirty = true);
+        int gh = height - gy - 6;
         rows = grid(g, results, gx, gy, gw, gh, 36, scroll, null, null, null);
         preview(g, width - pw - 6, TOP + 4, pw, height - TOP - 10);
-        if (ClientData.search() == null) g.drawCenteredString(font, Component.translatable("duelhub.step.loading"), gx + gw / 2, gy + 20, MUTED);
+        if (ClientData.search() == null) g.drawCenteredString(font, Tr.t("duelhub.step.loading"), gx + gw / 2, gy + 20, MUTED);
     }
 
     @Override

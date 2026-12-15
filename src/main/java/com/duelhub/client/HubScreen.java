@@ -41,9 +41,12 @@ public abstract class HubScreen extends Screen {
     private boolean previewThai;
     private List<FormattedCharSequence> previewLines = List.of();
     protected int hoverCode;
+    /** Pointing at a card shows it (false: only clicking does). */
+    protected boolean hoverPreview = true;
+    protected int previewed() { return previewCode; }
 
     protected HubScreen(Tab tab) {
-        super(Component.translatable(tab.key));
+        super(Tr.t(tab.key));
         this.tab = tab;
     }
 
@@ -73,13 +76,13 @@ public abstract class HubScreen extends Screen {
     private void tabs(GuiGraphics g) {
         g.fill(0, 0, width, 20, 0xFF101317);
         int all = 0;
-        for (Tab t : Tab.values()) all += font.width(Component.translatable(t.key).getString()) + 12;
+        for (Tab t : Tab.values()) all += font.width(Tr.t(t.key).getString()) + 12;
         boolean roomy = all + 64 + 40 <= width;
         int pad = all + 40 <= width ? 12 : 6;
         if (roomy) g.drawString(font, "DUEL HUB", 6, 6, GOLD, false);
         int x = roomy ? 64 : 2;
         for (Tab t : Tab.values()) {
-            String label = Component.translatable(t.key).getString();
+            String label = Tr.t(t.key).getString();
             int w = font.width(label) + pad;
             boolean on = t == tab;
             if (on) g.fill(x + 4, 18, x + w - 4, 20, GOLD);
@@ -88,16 +91,39 @@ public abstract class HubScreen extends Screen {
             x += w;
         }
         String lang = Strings.thai ? "ไทย" : "EN";
-        button(g, width - 34, 3, 30, 14, lang, () -> { Strings.thai = !Strings.thai; previewCode = -1; });
+        button(g, width - 34, 3, 30, 14, lang, () -> { ClientSettings.toggleThai(); previewCode = -1; });
     }
 
     // ---------------------------------------------------------------- helpers
 
-    protected void button(GuiGraphics g, int x, int y, int w, int h, String label, Runnable click) {
+    /** The filter drawer of the database and the deck builder: left click next value, right click previous. Returns its height. */
+    protected int filters(GuiGraphics g, int x, int y, int w, CardSearch.Query q, Runnable changed) {
+        int bw = (w - 4) / 3, h = 13;
+        String any = Tr.s("duelhub.filter.any");
+        filter(g, x, y, bw, h, Tr.s("duelhub.db.kind." + q.kind.name().toLowerCase()), d -> q.kind = CardSearch.Kind.values()[Math.floorMod(q.kind.ordinal() + d, 5)], changed);
+        int attr = q.attribute == 0 ? 0 : Integer.numberOfTrailingZeros(q.attribute) + 1;
+        filter(g, x + bw + 2, y, bw, h, attr == 0 ? Tr.s("duelhub.db.anyAttr") : CardSearch.attribute(q.attribute), d -> { int n = Math.floorMod(attr + d, 8); q.attribute = n == 0 ? 0 : 1 << (n - 1); }, changed);
+        filter(g, x + 2 * (bw + 2), y, bw, h, q.monsterType == 0 ? Tr.s("duelhub.filter.type") : CardSearch.MONSTER_NAMES[q.monsterType], d -> q.monsterType = Math.floorMod(q.monsterType + d, CardSearch.MONSTER_BITS.length), changed);
+        y += h + 2;
+        filter(g, x, y, bw, h, "Lv ≥ " + (q.levelMin < 0 ? any : q.levelMin), d -> q.levelMin = Math.floorMod(q.levelMin + 1 + d, 14) - 1, changed);
+        filter(g, x + bw + 2, y, bw, h, "Lv ≤ " + (q.levelMax < 0 ? any : q.levelMax), d -> q.levelMax = Math.floorMod(q.levelMax + 1 + d, 14) - 1, changed);
+        button(g, x + 2 * (bw + 2), y, bw, h, Tr.s("duelhub.filter.reset"), () -> { q.clearFilters(); changed.run(); });
+        y += h + 2;
+        filter(g, x, y, bw, h, "ATK ≥ " + (q.atkMin < 0 ? any : q.atkMin), d -> q.atkMin = atkStep(q.atkMin, d), changed);
+        filter(g, x + bw + 2, y, bw, h, "ATK ≤ " + (q.atkMax < 0 ? any : q.atkMax), d -> q.atkMax = atkStep(q.atkMax, d), changed);
+        return 3 * (h + 2) + 2;
+    }
+    private static int atkStep(int v, int d) { int n = Math.floorMod((v < 0 ? 0 : v / 500 + 1) + d, 12); return n == 0 ? -1 : (n - 1) * 500; }
+    private void filter(GuiGraphics g, int x, int y, int w, int h, String label, IntConsumer step, Runnable changed) {
+        button(g, x, y, w, h, label, () -> { step.accept(1); changed.run(); }, () -> { step.accept(-1); changed.run(); });
+    }
+
+    protected void button(GuiGraphics g, int x, int y, int w, int h, String label, Runnable click) { button(g, x, y, w, h, label, click, null); }
+    protected void button(GuiGraphics g, int x, int y, int w, int h, String label, Runnable click, Runnable right) {
         g.fill(x, y, x + w, y + h, 0xFF1F2B3D);
         outline(g, x, y, w, h, 0xFF46607F);
         g.drawCenteredString(font, clip(label, w - 4), x + w / 2, y + (h - 8) / 2, TEXT);
-        hits.add(new Hit(x, y, w, h, click, null, 0));
+        hits.add(new Hit(x, y, w, h, click, right, 0));
     }
 
     protected void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
@@ -141,10 +167,13 @@ public abstract class HubScreen extends Screen {
 
     /** The card's picture and text in a column. */
     protected void preview(GuiGraphics g, int x, int y, int w, int h) {
-        if (hoverCode > 0) showPreview(hoverCode);
+        if (hoverCode > 0 && hoverPreview) showPreview(hoverCode);
         g.fill(x, y, x + w, y + h, 0xF00C1424);
-        if (previewCode <= 0) { g.drawWordWrap(font, Component.translatable("duelhub.ui.hover"), x + 4, y + 6, w - 8, MUTED); return; }
-        if (previewThai != Strings.thai) { int c = previewCode; previewCode = -1; showPreview(c); }
+        if (previewCode <= 0) { g.drawWordWrap(font, Tr.t("duelhub.ui.hover"), x + 4, y + 6, w - 8, MUTED); return; }
+        if (previewThai != Strings.thai || previewW != w) {
+            previewW = w;
+            int c = previewCode; previewCode = -1; showPreview(c);
+        }
         int iw = Math.min(w - 8, (h / 2) * 59 / 86), ih = iw * 86 / 59;
         ResourceLocation big = images.get(previewCode, CardImages.Size.BIG);
         int ix = x + (w - iw) / 2;
@@ -159,12 +188,13 @@ public abstract class HubScreen extends Screen {
         previewArea = new int[]{x, ty, w, y + h - ty};
     }
     private int[] previewArea;
+    private int previewW = 140;
 
     protected void showPreview(int code) {
         if (code <= 0 || (code == previewCode && previewThai == Strings.thai)) return;
         previewCode = code; previewScroll = 0; previewThai = Strings.thai;
         CardDb.Card c = db().get(code);
-        int w = previewArea != null ? previewArea[2] : 140;
+        int w = previewW;
         previewLines = c == null ? List.of() : font.split(Component.literal(c.name + "\n" + CardSearch.kindLine(c) + "\n\n" + c.text(Strings.thai)), w - 8);
     }
 

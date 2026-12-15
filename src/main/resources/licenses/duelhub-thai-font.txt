@@ -1,0 +1,4 @@
+thai.ttf is derived from GNU Unifont 15.1 (https://unifoundry.com/unifont/), Copyright (C) Roman Czyborra, Paul Hardy
+and contributors, dual-licensed under the SIL Open Font License 1.1 (https://openfontlicense.org) and the GNU GPL
+version 2 or later with the GNU font embedding exception. It holds only the Thai block, converted to TrueType by
+tools/make_thai_font.py with zero-width vowels and tone marks, and is distributed under the same license.

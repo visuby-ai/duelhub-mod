@@ -40,9 +40,12 @@ public final class DuelSession implements Session {
     private int side; // replays: whose side is at the bottom
     private volatile Snapshot snapshot;
     private volatile ReplayData finished; // the duel's replay once it is over
+    private final boolean hotseat; // two people on this computer: the table turns to whoever has to answer
+    private volatile int answeredAt;
 
     /** A duel on this computer (you are seat 0). */
     public DuelSession(DataManager data, Duel.Config cfg) {
+        hotseat = !cfg.bot[0] && !cfg.bot[1];
         busy.set(true);
         thread.execute(() -> {
             try {
@@ -60,6 +63,7 @@ public final class DuelSession implements Session {
     /** Plays a saved duel back. */
     public DuelSession(DataManager data, ReplayData saved) {
         this.side = Math.max(0, Math.min(1, saved.mySeat));
+        hotseat = false;
         busy.set(true);
         thread.execute(() -> {
             try {
@@ -78,10 +82,22 @@ public final class DuelSession implements Session {
     @Override public boolean busy() { return busy.get(); }
     @Override public ReplayData finished() { return finished; }
 
-    @Override public void answer(Resp r) { run(() -> duel.respond(0, r)); }
-    @Override public void answerPlaces(int type, int[][] seatZones) { run(() -> duel.respond(0, Resp.places(type, duel.zonesForCore(seatZones)))); }
-    @Override public void auto() { run(() -> { Resp r = duel.helperAnswer(); if (r != null) duel.respond(0, r); }); }
-    @Override public void undo() { run(() -> duel.undo(0)); }
+    /** Whose table it is: you, or in a two-player duel here whoever has to answer. */
+    private int me() { return hotseat && duel.promptSeat >= 0 ? duel.promptSeat : 0; }
+    private void noteAnswer() { Snapshot s = snapshot; answeredAt = s == null || s.feed().isEmpty() ? 0 : s.feed().get(s.feed().size() - 1).n(); }
+    @Override public int answeredAt() { return answeredAt; }
+    @Override public void answer(Resp r) { run(() -> { noteAnswer(); duel.respond(me(), r); }); }
+    @Override public void answerPlaces(int type, int[][] seatZones) {
+        run(() -> { // the zones name players as the table shows them (0 = the one answering)
+            noteAnswer();
+            int me = me();
+            int[][] z = new int[seatZones.length][];
+            for (int i = 0; i < z.length; i++) z[i] = new int[]{seatZones[i][0] == 0 ? me : 1 - me, seatZones[i][1], seatZones[i][2]};
+            duel.respond(me, Resp.places(type, duel.zonesForCore(z)));
+        });
+    }
+    @Override public void auto() { run(() -> { Resp r = duel.helperAnswer(); noteAnswer(); if (r != null) duel.respond(me(), r); }); }
+    @Override public void undo() { run(() -> duel.undo(me())); }
     @Override public void replayGoTo(int k) { run(() -> { replay.goTo(k); duel = replay.duel(); }); }
     @Override public void replaySwapSide() { run(() -> side = 1 - side); }
 
@@ -97,7 +113,7 @@ public final class DuelSession implements Session {
     private void publish(String error) {
         Duel d = duel;
         if (replay == null && d.winner >= 0 && finished == null) finished = d.replayData();
-        snapshot = replay != null ? build(d, side, true, replay.pos(), replay.total(), error) : build(d, 0, false, -1, 0, error);
+        snapshot = replay != null ? build(d, side, true, replay.pos(), replay.total(), error) : build(d, me(), false, -1, 0, error);
     }
 
     /**
@@ -118,7 +134,8 @@ public final class DuelSession implements Session {
                     views(d, s, Ocg.GRAVE, true, v), views(d, s, Ocg.REMOVED, own, v), own ? views(d, s, Ocg.EXTRA, true, v) : List.of(),
                     d.count(s, Ocg.EXTRA), d.count(s, Ocg.DECK));
         }
-        List<Duel.Event> feed = List.copyOf(d.feed);
+        List<Duel.Event> feed = d.feed.stream().map(e -> e.kind().equals("move") && e.code() != 0 && !reveal && !seen(e, watcher ? -1 : bottom)
+                ? new Duel.Event(e.n(), e.kind(), e.seat(), 0, e.from(), e.to(), e.amount()) : e).toList();
         List<int[]> chain = List.copyOf(d.chain);
         if (bottom == 1) { // swap seats in what the screen reads
             feed = feed.stream().map(e -> new Duel.Event(e.n(), e.kind(), 1 - e.seat(), e.code(), flip(e.from()), flip(e.to()), e.amount())).toList();
@@ -132,6 +149,13 @@ public final class DuelSession implements Session {
                 chain, List.copyOf(d.log.subList(0, Math.min(60, d.log.size()))), feed,
                 mine ? p : null, mine, mine && d.retry, mine ? d.selectHint : 0, error, d.team(bottom),
                 !rp && !watcher && d.canUndo(bottom), replayPos, replayTotal);
+    }
+    /** May this player know which card moved? Their own, or one that was or becomes public. */
+    private static boolean seen(Duel.Event e, int viewer) {
+        return open(e.from()) || open(e.to()) || (e.from() != null && e.from().controller() == viewer && e.from().location() != 0) || (e.to() != null && e.to().controller() == viewer);
+    }
+    private static boolean open(Msg.Loc l) {
+        return l != null && (l.location() == Ocg.GRAVE || ((l.location() & (Ocg.MZONE | Ocg.SZONE | Ocg.REMOVED)) != 0 && (l.position() & Ocg.FACEDOWN) == 0));
     }
     private static Msg.Loc flip(Msg.Loc l) { return l == null ? null : new Msg.Loc(1 - l.controller(), l.location(), l.sequence(), l.position()); }
 

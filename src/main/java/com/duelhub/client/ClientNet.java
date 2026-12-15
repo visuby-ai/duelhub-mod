@@ -35,7 +35,7 @@ public final class ClientNet {
                 JsonArray a = m.getAsJsonArray("args");
                 Object[] args = new Object[a == null ? 0 : a.size()];
                 for (int i = 0; i < args.length; i++) args[i] = a.get(i).getAsString();
-                if (mc.player != null) mc.player.displayClientMessage(Component.translatable(m.get("key").getAsString(), args), false);
+                if (mc.player != null) mc.player.displayClientMessage(Tr.t(m.get("key").getAsString(), args), false);
             }
             case "list" -> {
                 List<JsonObject> l = new java.util.ArrayList<>();

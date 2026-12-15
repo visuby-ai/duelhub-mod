@@ -41,7 +41,11 @@ public final class RemoteSession implements Session {
         sentAt = 0;
     }
 
+    private volatile int answeredAt;
+    @Override public int answeredAt() { return answeredAt; }
+
     private void send(String t, JsonObject m) {
+        if (t.equals("answer") || t.equals("places") || t.equals("auto")) { var f = snapshot == null ? null : snapshot.feed(); answeredAt = f == null || f.isEmpty() ? 0 : f.get(f.size() - 1).n(); }
         m.addProperty("t", t);
         sentAt = System.currentTimeMillis();
         PacketDistributor.sendToServer(new DuelNet.ToServer(DuelNet.GSON.toJson(m)));

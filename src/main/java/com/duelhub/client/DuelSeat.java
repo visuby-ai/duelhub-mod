@@ -41,6 +41,7 @@ public final class DuelSeat {
         if (mc.screen instanceof DuelScreen ds && ds.session() == rs) { wantOpen = false; return; }
         if (newDuel || rs.watch) { open(); return; }
         var s = rs.snapshot();
+        if (ChainMode.passes(rs, s)) { wantOpen = false; rs.answer(com.duelhub.engine.Resp.chain(-1)); return; } // not worth asking
         wantOpen = s != null && (s.winner() >= 0 || s.myPrompt());
     }
 
@@ -95,7 +96,7 @@ public final class DuelSeat {
         if (!away()) return;
         var g = e.getGuiGraphics();
         Font font = Minecraft.getInstance().font;
-        Component text = Component.translatable("duelhub.duel.back");
+        Component text = Tr.t("duelhub.duel.back");
         int w = font.width(text), x = g.guiWidth() / 2, y = g.guiHeight() / 2 + 24;
         g.fill(x - w / 2 - 6, y - 5, x + w / 2 + 6, y + 13, 0xC0141E30);
         g.drawCenteredString(font, text, x, y, 0xFFE6BD69);

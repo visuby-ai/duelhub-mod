@@ -15,6 +15,8 @@ public interface Session extends AutoCloseable {
     void undo();
     default void replayGoTo(int k) {}
     default void replaySwapSide() {}
+    /** The newest event (Duel.Event.n) the table showed when the last question was answered. */
+    default int answeredAt() { return 0; }
     /** Online duels: give up. */
     default void concede() {}
     @Override void close();

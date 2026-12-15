@@ -1,0 +1,14 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "duelhub:thai.ttf",
+      "size": 8.0,
+      "oversample": 2.0,
+      "shift": [
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

@@ -63,6 +63,29 @@ final class DevDriver {
             case "turn" -> mc.player.turn(Double.parseDouble(arg), 0);
             case "auto" -> { if (ClientNet.current() != null) ClientNet.current().auto(); }
             case "concede" -> { if (ClientNet.current() != null) ClientNet.current().concede(); }
+            case "screen" -> mc.setScreen(switch (arg) { case "deck" -> new DeckScreen(); case "db" -> new DatabaseScreen(); case "gacha" -> new GachaScreen(); case "online" -> new OnlineScreen(); case "profile" -> new ProfileScreen(); default -> new DuelMenuScreen(); });
+            case "deck" -> { if (mc.screen instanceof DeckScreen d) d.drive(arg); }
+            case "thai" -> { if (com.duelhub.data.Strings.thai != Boolean.parseBoolean(arg)) ClientSettings.toggleThai(); }
+            case "chain" -> ClientSettings.get().chain = ClientSettings.Chain.valueOf(arg);
+            case "speed" -> ClientSettings.get().speed = Float.parseFloat(arg);
+            case "duel" -> { // duel ai|two
+                var ds = BotDecks.build(ClientData.data().cards());
+                var c = new com.duelhub.engine.Duel.Config();
+                c.main = new int[][]{ds.get(0).main(), ds.get(1).main()}; c.extra = new int[][]{ds.get(0).extra(), ds.get(1).extra()};
+                c.bot = new boolean[]{false, arg.equals("ai")}; c.names = new String[]{"P1", "P2"};
+                mc.setScreen(new DuelScreen(c, "test", "normal", 0));
+            }
+            case "click" -> { if (mc.screen != null) { String[] a = arg.split(" "); mc.screen.mouseClicked(Double.parseDouble(a[0]) * mc.screen.width, Double.parseDouble(a[1]) * mc.screen.height, 0); } }
+            case "pile" -> { if (mc.screen instanceof DuelScreen d) d.drive(arg); }
+            case "nochain" -> { // answer everything but "chain a card?": shows which of those are still asked
+                if (mc.screen instanceof DuelScreen d && d.session().snapshot() != null && d.session().snapshot().prompt() != null) {
+                    var s = d.session().snapshot();
+                    if (s.prompt().type != com.duelhub.engine.Ocg.MSG_SELECT_CHAIN) d.session().auto();
+                    else { var e = ChainMode.lastByOpponent(d.session(), s); DuelHub.LOG.info("DRIVER asked turn={} phase={} chain={} after={}", s.turn(), s.phase(), s.chain().size(), e == null ? null : e.kind()); d.session().answer(com.duelhub.engine.Resp.chain(-1)); }
+                }
+            }
+            case "autos" -> { if (mc.screen instanceof DuelScreen d) d.session().auto(); }
+            case "state" -> { if (mc.screen instanceof DuelScreen d && d.session().snapshot() != null) { var s = d.session().snapshot(); DuelHub.LOG.info("DRIVER {} turn={} phase={} lp={}/{} names={}/{} prompt={} my={} err={} winner={}", arg, s.turn(), s.phase(), s.players()[0].lp(), s.players()[1].lp(), s.players()[0].name(), s.players()[1].name(), s.prompt() == null ? -1 : s.prompt().type, s.myPrompt(), s.error(), s.winner()); } }
             case "shot" -> Screenshot.grab(mc.gameDirectory, arg + ".png", mc.getMainRenderTarget(), c -> {});
             case "say" -> {
                 RemoteSession rs = ClientNet.current();
