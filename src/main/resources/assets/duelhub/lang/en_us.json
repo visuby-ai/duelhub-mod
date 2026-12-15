@@ -254,5 +254,6 @@
   "duelhub.table.view2d": "Flat",
   "duelhub.table.view3d": "Table",
   "duelhub.room.atTable": "at a table",
-  "duelhub.table.none": "No duel table nearby"
+  "duelhub.table.none": "No duel table nearby",
+  "duelhub.duel.back": "Right-click: back to the duel"
 }

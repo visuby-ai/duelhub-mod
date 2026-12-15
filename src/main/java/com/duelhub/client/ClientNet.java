@@ -49,9 +49,10 @@ public final class ClientNet {
             }
             case "state" -> {
                 String id = m.get("id").getAsString();
-                if (current == null || !current.id.equals(id)) current = new RemoteSession(id, m.get("opponent").getAsString());
+                boolean fresh = current == null || !current.id.equals(id);
+                if (fresh) current = new RemoteSession(id, m.get("opponent").getAsString());
                 current.update(m);
-                if (!(mc.screen instanceof DuelScreen ds && ds.session() == current)) mc.setScreen(new DuelScreen(current));
+                DuelSeat.stateArrived(current, fresh);
             }
             case "table" -> TableClient.put(m);
             case "tableClear" -> TableClient.clear(m);
@@ -65,11 +66,14 @@ public final class ClientNet {
 
     private static void send(JsonObject m) { PacketDistributor.sendToServer(new DuelNet.ToServer(DuelNet.GSON.toJson(m))); }
 
+    /** Forgets everything about the server (left it, or joined another). */
+    static void reset() { TableClient.clearAll(); current = null; rooms = List.of(); duels = List.of(); myRoom = null; listed = false; listAskedAt = 0; }
+
     /** Asks the server for its running duels (at most every 3 seconds). */
     public static void askList() { askList(3000); }
     public static void askList(long every) {
         var conn = Minecraft.getInstance().getConnection();
-        if (conn != lastConnection) { lastConnection = conn; TableClient.clearAll(); current = null; rooms = List.of(); duels = List.of(); myRoom = null; listed = false; listAskedAt = 0; } // another world / server
+        if (conn != lastConnection) { reset(); lastConnection = conn; } // another world / server
         if (conn == null || System.currentTimeMillis() - listAskedAt < every) return;
         listAskedAt = System.currentTimeMillis();
         JsonObject m = new JsonObject(); m.addProperty("t", "list"); send(m);

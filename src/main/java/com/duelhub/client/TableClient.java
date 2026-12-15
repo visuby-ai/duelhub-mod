@@ -28,6 +28,7 @@ public final class TableClient {
     }
     static void clear(JsonObject m) { views.remove(pos(m)); }
     static void clearAll() { views.clear(); }
+    static int count() { return views.size(); }
 
     /** The board on this table, or null. You see your own duel from your own snapshot (your face-down cards too). */
     public static View view(BlockPos master) {

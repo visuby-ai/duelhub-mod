@@ -125,6 +125,7 @@ public class DuelScreen extends Screen {
     /** Show the duel on the table in the world (when it is played at one); false: the flat board. */
     private static boolean tableView = true;
     private boolean hidGui, hidGuiBefore;
+    private net.minecraft.client.CameraType cameraBefore;
     /** The table this duel is played at, when you are one of its players and table view is on. */
     private com.duelhub.block.TableLayout table() {
         return tableView && session instanceof RemoteSession rs && !rs.watch && rs.table != null ? rs.table : null;
@@ -160,8 +161,11 @@ public class DuelScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mx, int my, float pt) {
         boolean t = table() != null;
         if (t != hidGui) { // the hotbar and crosshair would sit on the table
-            if (t) { hidGuiBefore = minecraft.options.hideGui; minecraft.options.hideGui = true; } else minecraft.options.hideGui = hidGuiBefore;
-            hidGui = t;
+            if (t) {
+                hidGuiBefore = minecraft.options.hideGui; minecraft.options.hideGui = true;
+                cameraBefore = minecraft.options.getCameraType(); minecraft.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); // the seat's view
+                hidGui = true;
+            } else restoreView();
         }
         if (t) return; // the world (and the table) shows through
         g.fill(0, 0, width, height, 0xFF0A0F18); // a plain backdrop: no world blur behind the table (cheaper)
@@ -340,7 +344,8 @@ public class DuelScreen extends Screen {
             g.fill(x, y, x + w, y + h, 0xFF2A3550);
             g.drawWordWrap(font, Component.literal(db.name(c.code())), x + 2, y + 3, w - 4, TEXT);
         }
-        if (c.faceDown() && !c.hidden()) g.fill(x, y, x + w, y + h, 0x88000000); // your own Set card
+        // your own Set card; cards in hand also count as face-down to the engine but must stay bright
+        if (c.faceDown() && !c.hidden() && (c.location() == Ocg.MZONE || c.location() == Ocg.SZONE)) g.fill(x, y, x + w, y + h, 0x88000000);
         g.pose().popPose();
     }
 
@@ -677,6 +682,7 @@ public class DuelScreen extends Screen {
 
     private void drawPreview(GuiGraphics g, int mx, int my) {
         for (int i = hits.size() - 1; i >= 0; i--) { Hit h = hits.get(i); if (h.card() != null && h.in(mx, my) && h.card().code() != 0) { showPreview(h.card().code()); break; } }
+        if (previewCode <= 0 && table() != null) return; // nothing to show yet: leave the table in view
         g.fill(0, 0, previewW + 6, height, table() != null ? 0xC00C1424 : 0xF00C1424);
         if (previewCode <= 0) { g.drawWordWrap(font, Component.translatable("duelhub.ui.hover"), 6, 8, previewW - 6, MUTED); return; }
         int iw = previewW - 8, ih = iw * 86 / 59;
@@ -718,7 +724,13 @@ public class DuelScreen extends Screen {
 
     @Override
     public void removed() {
-        if (hidGui) { minecraft.options.hideGui = hidGuiBefore; hidGui = false; }
+        if (hidGui) restoreView();
         if (!online) session.close();
+    }
+
+    private void restoreView() {
+        minecraft.options.hideGui = hidGuiBefore;
+        minecraft.options.setCameraType(cameraBefore);
+        hidGui = false;
     }
 }

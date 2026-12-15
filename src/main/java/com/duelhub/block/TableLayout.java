@@ -43,7 +43,7 @@ public final class TableLayout {
         Vec3 f = side == 0 ? forward : forward.scale(-1);
         return (float) Math.toDegrees(Math.atan2(-f.x, f.z));
     }
-    public static final float SEAT_PITCH = 43;
+    public static final float SEAT_PITCH = 36;
 
     /** The world point of a spot on the table (grid units from the middle, seen from a side). */
     public Vec3 at(int viewSide, double u, double v, double up) {

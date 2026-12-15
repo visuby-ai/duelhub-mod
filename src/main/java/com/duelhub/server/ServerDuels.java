@@ -489,6 +489,30 @@ public final class ServerDuels {
         }
     }
 
+    /** Keeps both players in their seats while their duel at a table is being played (they may turn their heads). */
+    public void holdSeats() {
+        if (server == null) return;
+        for (Game g : games.values()) {
+            if (g.table == null || g.over) continue;
+            for (int s = 0; s < 2; s++) {
+                ServerPlayer p = player(g.players[s]);
+                ServerLevel level = server.getLevel(g.table.dim());
+                if (p == null || level == null || !p.isAlive()) continue;
+                var seat = g.table.layout().seat(g.side(s));
+                if (p.serverLevel() == level && !p.isPassenger() && p.position().distanceToSqr(seat) < 0.36) continue;
+                p.stopRiding();
+                p.teleportTo(level, seat.x, seat.y, seat.z, p.getYRot(), p.getXRot());
+            }
+        }
+    }
+
+    /** In a seat with a duel going on: cannot walk away, so must not be hurt by mobs or others meanwhile. */
+    public boolean seated(ServerPlayer p) {
+        String id = playing.get(p.getUUID());
+        Game g = id == null ? null : games.get(id);
+        return g != null && g.table != null && !g.over;
+    }
+
     /** Every second: people who walk up to a table see its duel, people who walk away stop receiving it. */
     public void tableTick() {
         if (server == null) return;

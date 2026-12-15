@@ -58,7 +58,7 @@ public class TableRenderer implements BlockEntityRenderer<DuelTableBlockEntity> 
         if (r != null) b.card(r, 4, 2, r.seat());
         // names and LP floating over each side, the turn in the middle
         for (int seat = 0; seat < 2; seat++) {
-            if (v.seated() && seat == 0) continue; // your own LP is on your screen; a label here would float in your face
+            if (v.seated()) break; // both LP are on your screen; here they would cover the other player's face
             DuelSession.Side p = s.players()[seat];
             String t = p.name() + "  LP " + p.lp();
             b.label(t, 0, seat == 0 ? -1.15 : 1.15, 0.75, s.turnPlayer() == seat ? 0xFFE6BD69 : 0xFFE8EEF7, pose);

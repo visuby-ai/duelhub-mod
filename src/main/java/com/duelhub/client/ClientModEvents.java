@@ -29,6 +29,7 @@ public final class ClientModEvents {
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+        DevDriver.install();
         e.registerBlockEntityRenderer(ModContent.DUEL_TABLE_BE.get(), TableRenderer::new);
         // development only: -Dduelhub.lan=port opens the test world to LAN (creative, commands on) as soon as it starts
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStartedEvent ev) -> {

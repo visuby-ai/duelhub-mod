@@ -254,5 +254,6 @@
   "duelhub.table.view2d": "แบบแบน",
   "duelhub.table.view3d": "โต๊ะ",
   "duelhub.room.atTable": "ที่โต๊ะ",
-  "duelhub.table.none": "ไม่มีโต๊ะดวลอยู่ใกล้ๆ"
+  "duelhub.table.none": "ไม่มีโต๊ะดวลอยู่ใกล้ๆ",
+  "duelhub.duel.back": "คลิกขวา: กลับไปที่การดวล"
 }

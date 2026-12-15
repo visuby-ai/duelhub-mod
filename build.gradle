@@ -34,7 +34,16 @@ neoForge {
             if (project.hasProperty('join')) programArguments.addAll('--quickPlayMultiplayer', project.property('join').toString())
             if (project.hasProperty('win2')) jvmArguments.add('-Dduelhub.window=' + project.property('win2'))
         }
+        // a third player, watching: ./gradlew runClient3 -Pjoin=localhost:25599
+        client3 {
+            client()
+            gameDirectory = project.file('run3')
+            programArguments.addAll('--username', 'Watcher')
+            if (project.hasProperty('join')) programArguments.addAll('--quickPlayMultiplayer', project.property('join').toString())
+        }
         configureEach {
+            // -Pdriver: test clients are played from dev-commands.txt in their game folder (see DevDriver)
+            if (project.hasProperty('driver')) jvmArguments.add('-Dduelhub.driver=true')
             logLevel = org.slf4j.event.Level.INFO
         }
     }
