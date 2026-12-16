@@ -22,8 +22,6 @@ public final class DuelHub {
         modBus.addListener(DuelNet::register);
         NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> {
             ServerDuels.get().attach(e.getServer());
-            // development only: test clients have no real login, so a test world must not check sessions
-            if (!net.neoforged.fml.loading.FMLEnvironment.production && !e.getServer().isDedicatedServer()) e.getServer().setUsesAuthentication(false);
         });
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> ServerDuels.get().stopAll());
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) -> { if (e.getServer().getTickCount() % 200 == 0) ServerDuels.get().tick(); if (e.getServer().getTickCount() % 20 == 0) ServerDuels.get().tableTick(); if (e.getServer().getTickCount() % 5 == 0) ServerDuels.get().holdSeats(); });

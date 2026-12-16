@@ -2,7 +2,7 @@
   "block.duelhub.duel_table": "โต๊ะดวล",
   "itemGroup.duelhub": "Duel Hub",
   "duelhub.menu.title": "Duel Hub",
-  "duelhub.menu.needData": "ม็อดนี้ไม่มีข้อมูลการ์ดมาด้วย ต้องดาวน์โหลดก่อนไหม? ประมาณ 40 MB: ฐานข้อมูลการ์ดและสคริปต์การ์ดจาก Project Ignis (EDOPro) ส่วนรูปการ์ดจะโหลดจาก YGOPRODeck ตอนการ์ดขึ้นจอ แล้วเก็บไว้ในเครื่องนี้",
+  "duelhub.menu.needData": "ม็อดนี้ไม่มีข้อมูลการ์ดมาด้วย ต้องดาวน์โหลดก่อนไหม? ประมาณ 9 MB: ฐานข้อมูลการ์ดจาก Project Ignis (EDOPro) ส่วนรูปการ์ดจะโหลดจาก YGOPRODeck ตอนการ์ดขึ้นจอ แล้วเก็บไว้ในเครื่องนี้",
   "duelhub.menu.download": "ดาวน์โหลดข้อมูลการ์ด",
   "duelhub.menu.retry": "ลองใหม่",
   "duelhub.menu.failed": "ดาวน์โหลดไม่สำเร็จ: %s",
@@ -18,8 +18,6 @@
   "duelhub.level.hard": "ยาก",
   "duelhub.step.cards": "กำลังโหลดฐานข้อมูลการ์ด…",
   "duelhub.step.strings": "กำลังโหลดข้อความ…",
-  "duelhub.step.scripts": "กำลังโหลดสคริปต์การ์ด…",
-  "duelhub.step.unpack": "กำลังแตกไฟล์สคริปต์…",
   "duelhub.step.install": "กำลังติดตั้ง…",
   "duelhub.step.loading": "กำลังอ่านข้อมูลการ์ด…",
   "duelhub.duel.starting": "กำลังสับเด็ค…",
@@ -71,7 +69,6 @@
   "duelhub.menu.coin": "โยนเหรียญว่าใครเล่นก่อน",
   "duelhub.menu.credit1": "Engine: ygopro-core (AGPL) · ข้อมูล: Project Ignis · รูป: YGOPRODeck",
   "duelhub.menu.credit2": "ไม่เกี่ยวข้องและไม่ได้รับการรับรองจาก Konami",
-  "duelhub.step.thai": "กำลังโหลดคำแปลภาษาไทย…",
   "duelhub.tab.duel": "Duel With AI",
   "duelhub.tab.database": "ฐานข้อมูลการ์ด",
   "duelhub.tab.decks": "สร้างเด็ค",
@@ -320,5 +317,6 @@
   "duelhub.deck.emptyExtra": "มอนสเตอร์ Fusion, Synchro, Xyz, Link",
   "duelhub.filter.any": "–",
   "duelhub.filter.type": "ทุกแบบ",
-  "duelhub.filter.reset": "ล้างตัวกรอง"
+  "duelhub.filter.reset": "ล้างตัวกรอง",
+  "duelhub.menu.updateNew": "★ อัปเดตข้อมูล"
 }

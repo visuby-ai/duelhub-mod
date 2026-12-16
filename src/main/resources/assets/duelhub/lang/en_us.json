@@ -2,7 +2,7 @@
   "block.duelhub.duel_table": "Duel Table",
   "itemGroup.duelhub": "Duel Hub",
   "duelhub.menu.title": "Duel Hub",
-  "duelhub.menu.needData": "Card data is not included in this mod. Download it now? About 40 MB: the card database and card scripts from Project Ignis (EDOPro). Card pictures are downloaded from YGOPRODeck as cards appear, and kept on this computer.",
+  "duelhub.menu.needData": "Card data is not included in this mod. Download it now? About 9 MB: the card database from Project Ignis (EDOPro). Card pictures are downloaded from YGOPRODeck as cards appear, and kept on this computer.",
   "duelhub.menu.download": "Download card data",
   "duelhub.menu.retry": "Try again",
   "duelhub.menu.failed": "Download failed: %s",
@@ -18,8 +18,6 @@
   "duelhub.level.hard": "Hard",
   "duelhub.step.cards": "Downloading card database…",
   "duelhub.step.strings": "Downloading texts…",
-  "duelhub.step.scripts": "Downloading card scripts…",
-  "duelhub.step.unpack": "Unpacking card scripts…",
   "duelhub.step.install": "Installing…",
   "duelhub.step.loading": "Loading cards…",
   "duelhub.duel.starting": "Shuffling decks…",
@@ -71,7 +69,6 @@
   "duelhub.menu.coin": "A coin toss decides who goes first",
   "duelhub.menu.credit1": "Engine: ygopro-core (AGPL) · Data: Project Ignis · Pictures: YGOPRODeck",
   "duelhub.menu.credit2": "Not affiliated with or endorsed by Konami",
-  "duelhub.step.thai": "Downloading Thai card texts…",
   "duelhub.tab.duel": "Duel With AI",
   "duelhub.tab.database": "Card Database",
   "duelhub.tab.decks": "Deck Builder",
@@ -320,5 +317,6 @@
   "duelhub.deck.emptyExtra": "Fusion, Synchro, Xyz and Link monsters",
   "duelhub.filter.any": "–",
   "duelhub.filter.type": "Any type",
-  "duelhub.filter.reset": "Clear"
+  "duelhub.filter.reset": "Clear",
+  "duelhub.menu.updateNew": "★ Update data"
 }

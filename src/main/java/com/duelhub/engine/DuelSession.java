@@ -2,7 +2,7 @@ package com.duelhub.engine;
 
 import com.duelhub.DuelHub;
 import com.duelhub.data.DataManager;
-import com.duelhub.data.ScriptDir;
+import com.duelhub.data.CardScripts;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +50,7 @@ public final class DuelSession implements Session {
         thread.execute(() -> {
             try {
                 OcgNative.Lib lib = OcgNative.load(data.dir());
-                duel = new Duel(lib, data.cards(), new ScriptDir(data.scriptsDir()), cfg);
+                duel = new Duel(lib, data.cards(), new CardScripts(), cfg);
                 duel.start();
                 publish(null);
             } catch (Throwable e) {
@@ -68,7 +68,7 @@ public final class DuelSession implements Session {
         thread.execute(() -> {
             try {
                 OcgNative.Lib lib = OcgNative.load(data.dir());
-                replay = new ReplayPlayer(lib, data.cards(), new ScriptDir(data.scriptsDir()), saved);
+                replay = new ReplayPlayer(lib, data.cards(), new CardScripts(), saved);
                 duel = replay.duel();
                 publish(null);
             } catch (Throwable e) {

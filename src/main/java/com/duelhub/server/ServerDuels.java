@@ -12,7 +12,7 @@ import com.duelhub.data.Banlists;
 import com.duelhub.data.CardDb;
 import com.duelhub.data.DataManager;
 import com.duelhub.data.DeckStore;
-import com.duelhub.data.ScriptDir;
+import com.duelhub.data.CardScripts;
 import com.duelhub.engine.Duel;
 import com.duelhub.engine.DuelSession;
 import com.duelhub.engine.Ocg;
@@ -322,7 +322,7 @@ public final class ServerDuels {
             try {
                 if (g.duel != null) g.duel.close();
                 OcgNative.Lib lib = OcgNative.load(data().dir());
-                g.duel = new Duel(lib, data().cards(), new ScriptDir(data().scriptsDir()), cfg);
+                g.duel = new Duel(lib, data().cards(), new CardScripts(), cfg);
                 g.duel.start();
                 publish(g, null);
             } catch (Throwable e) {

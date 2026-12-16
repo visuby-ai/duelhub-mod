@@ -2,7 +2,7 @@ package com.duelhub;
 
 import com.duelhub.data.BotDecks;
 import com.duelhub.data.CardDb;
-import com.duelhub.data.ScriptDir;
+import com.duelhub.data.CardScripts;
 import com.duelhub.engine.*;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +20,7 @@ class OriginalCardTest {
         CardDb.Card k = db.get(900100001);
         assertNotNull(k); assertTrue(k.original); assertTrue(k.playable()); assertEquals("SKAT", k.packId);
         OcgNative.Lib lib = OcgNative.load(Files.createTempDirectory("duelhub"));
-        ScriptDir scripts = new ScriptDir(CardDbTest.dataDir().resolve("scripts"));
+        CardScripts scripts = new CardScripts();
         List<BotDecks.Deck> decks = BotDecks.build(db);
         List<int[]> cards = new ArrayList<>();
         for (int c : decks.get(0).main()) cards.add(new int[]{0, c, Ocg.DECK, 0, Ocg.FACEDOWN_DEFENSE});

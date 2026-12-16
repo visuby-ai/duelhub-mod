@@ -4,7 +4,7 @@ A card duel table for Minecraft. Sit down across from a friend, or play against 
 
 [อ่านภาษาไทย](#ภาษาไทย)
 
-**Unofficial fan project.** Not affiliated with, endorsed by or sponsored by Konami, Mojang or Microsoft. Yu-Gi-Oh! and its cards belong to their respective owners. The mod file contains no official card database and no official card pictures.
+**Unofficial fan project.** Not affiliated with, endorsed by or sponsored by Konami, Mojang or Microsoft. Yu-Gi-Oh! and its cards belong to their respective owners. The mod file contains no official card database and no official card pictures. It does contain the card scripts (code written by the EDOPro community).
 
 ## What it does
 
@@ -30,7 +30,7 @@ To duel a friend, both players need the mod, and so does the server. The duel ru
 1. Install NeoForge for Minecraft 1.21.1.
 2. Put `duelhub-<version>.jar` in the `mods` folder.
 3. Start the game and press **Duel Hub** in the top left of the title screen, or type `/duelhub` in a world.
-4. Press **Download card data** (about 40 MB, once).
+4. Press **Download card data** (about 9 MB, once).
 
 ## Play with a friend
 
@@ -57,12 +57,12 @@ Everything is stored in the `duelhub` folder of your game folder.
 
 | What | From | When |
 |---|---|---|
-| Card database, scripts, texts, ban lists | Project Ignis on GitHub | When you press Download or Update. Missing ban lists are also fetched when the data loads |
+| Card database, texts, ban lists | Project Ignis on GitHub | When you press Download or Update. Missing ban lists are also fetched when the data loads |
 | Card pictures | YGOPRODeck | One by one when first shown, then kept on disk |
 | Set lists for packs (about 25 MB) | YGOPRODeck | When you press the download button on the pack screen |
 | Card number look-ups | YGOPRODeck | When an imported deck has cards the database does not know |
 
-A dedicated server downloads the card data **by itself** when it starts. A world you host uses the data you downloaded from the menu; only if you have not, it downloads the first time another player opens a room or challenges someone there. The mod has no accounts and no tracking. These sites see your IP address, as with any download.
+A dedicated server downloads the card data **by itself** when it starts. A world you host uses the data you downloaded from the menu; only if you have not, it downloads the first time another player opens a room or challenges someone there. Only data is downloaded, never anything that runs: the rules engine and the card scripts are inside the mod file. New cards therefore come with new versions of the mod. The mod has no accounts and no tracking. These sites see your IP address, as with any download.
 
 ## Build from source
 
@@ -72,7 +72,7 @@ Needs JDK 21.
 ./gradlew build
 ```
 
-The jar is written to `build/libs`. Tests that need card data use a folder where the mod has already downloaded it: `./gradlew build -Dduelhub.devData=<path to that duelhub folder>`.
+The jar is written to `build/libs`. The build downloads the card scripts from Project Ignis (a fixed version) and puts them in the jar. Tests that need card data use a folder where the mod has already downloaded it: `./gradlew build -Dduelhub.devData=<path to that duelhub folder>`.
 
 The engine library is already in the repository. To build it yourself you need Visual Studio with C++:
 
@@ -110,7 +110,7 @@ Most of this mod's code was written with an AI assistant (Claude).
 1. ลง NeoForge สำหรับ Minecraft 1.21.1
 2. เอาไฟล์ `duelhub-<version>.jar` ใส่โฟลเดอร์ `mods`
 3. เปิดเกม กดปุ่ม **Duel Hub** มุมซ้ายบนของหน้าแรก หรือพิมพ์ `/duelhub` ในโลก
-4. กดโหลดข้อมูลการ์ด (ประมาณ 40 MB ครั้งเดียว)
+4. กดโหลดข้อมูลการ์ด (ประมาณ 9 MB ครั้งเดียว)
 
 ### เล่นกับเพื่อน
 1. เข้าโลกเดียวกัน (เซิร์ฟเวอร์ที่มีม็อด หรือโลกที่เปิด LAN)

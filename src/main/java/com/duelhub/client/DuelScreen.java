@@ -49,7 +49,7 @@ public class DuelScreen extends Screen {
     private List<FormattedCharSequence> previewLines = List.of();
 
     // animations of what happened
-    private final DuelFx fx = new DuelFx(new FxBoard());
+    final DuelFx fx = new DuelFx(new FxBoard());
     private boolean endSoundDue;
 
     // answering
@@ -57,8 +57,9 @@ public class DuelScreen extends Screen {
     private final Set<Integer> picked = new LinkedHashSet<>();
     private final List<int[]> placePicks = new ArrayList<>();
     private Msg pickFor;
-    private boolean showLog, showSettings;
-    private int[] pile; // the open pile: {seat, location}
+    private boolean showLog;
+    boolean showSettings;
+    int[] pile; // the open pile: {seat, location}
     private int pileScroll;
     private final int[] counts = new int[64]; // counters to remove, per card
     private net.minecraft.client.gui.components.EditBox announce;
@@ -136,7 +137,7 @@ public class DuelScreen extends Screen {
     // ---------------------------------------------------------------- the table in the world
 
     /** Show the duel on the table in the world (when it is played at one); false: the flat board. */
-    private static boolean tableView = true;
+    static boolean tableView = true;
     private boolean hidGui, hidGuiBefore, seatView;
     private net.minecraft.client.CameraType cameraBefore;
     /** The table this duel is played at, when you are one of its players and table view is on. */
@@ -985,18 +986,6 @@ public class DuelScreen extends Screen {
     public void removed() {
         if (hidGui) restoreView();
         if (!online) session.close();
-    }
-
-    /** For the test driver. */
-    void drive(String what) {
-        switch (what) {
-            case "grave" -> pile = new int[]{0, Ocg.GRAVE};
-            case "extra" -> pile = new int[]{0, Ocg.EXTRA};
-            case "settings" -> showSettings = !showSettings;
-            case "draw" -> fx.drawNow();
-            case "flat" -> tableView = !tableView;
-            default -> pile = null;
-        }
     }
 
     private void restoreView() {

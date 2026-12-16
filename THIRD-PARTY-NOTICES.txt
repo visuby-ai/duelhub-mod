@@ -8,11 +8,17 @@ Third-party parts of Duel Hub
    Lua (its lua/src submodule): commit 6e22fedb74cf0c9b6656e9fce8b7331db847c605
    License: AGPL-3.0-or-later (full text: LICENSE), with the notices reproduced at the end of this file.
 
-2. Thai font (assets/duelhub/font/thai.ttf)
+2. Card scripts (the folder cardscripts in the jar)
+   Copyright (C) 2020 Project Ignis contributors. See the author line of each file.
+   Source: https://github.com/ProjectIgnis/CardScripts
+   Commit: 87253b31f964d3c4096ce2c1092df9589b781e0b (unchanged files; the folders official, pre-release and pre-errata and the base files)
+   License: AGPL-3.0-or-later (cardscripts/COPYING in the jar)
+
+3. Thai font (assets/duelhub/font/thai.ttf)
    Derived from GNU Unifont. See licenses/duelhub-thai-font.txt in the jar
    (src/main/resources/licenses/duelhub-thai-font.txt in the source).
 
-Not included, downloaded by the mod at run time from their own sources: the card database, card scripts, texts and
+Not included, downloaded by the mod at run time from their own sources: the card database, texts and
 ban lists of Project Ignis (https://github.com/ProjectIgnis), and card pictures and set lists from YGOPRODeck
 (https://ygoprodeck.com).
 

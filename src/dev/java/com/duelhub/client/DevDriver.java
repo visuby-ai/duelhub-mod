@@ -7,7 +7,6 @@ import com.google.gson.JsonObject;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -18,7 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 
 /**
- * Development only (-Dduelhub.driver=true, never in a released game): plays a test client from a file.
+ * Development only (-Dduelhub.driver=true; src/dev is not part of the mod file): plays a test client from a file.
  * Lines written to (game folder)/dev-commands.txt run one after another; results go to the log as "DRIVER ...".
  */
 final class DevDriver {
@@ -28,7 +27,7 @@ final class DevDriver {
     private static int wait;
 
     static void install() {
-        if (FMLEnvironment.production || !Boolean.getBoolean("duelhub.driver")) return;
+        if (!Boolean.getBoolean("duelhub.driver")) return;
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> tick());
     }
 
@@ -64,7 +63,7 @@ final class DevDriver {
             case "auto" -> { if (ClientNet.current() != null) ClientNet.current().auto(); }
             case "concede" -> { if (ClientNet.current() != null) ClientNet.current().concede(); }
             case "screen" -> mc.setScreen(switch (arg) { case "deck" -> new DeckScreen(); case "db" -> new DatabaseScreen(); case "gacha" -> new GachaScreen(); case "online" -> new OnlineScreen(); case "profile" -> new ProfileScreen(); default -> new DuelMenuScreen(); });
-            case "deck" -> { if (mc.screen instanceof DeckScreen d) d.drive(arg); }
+            case "deck" -> { if (mc.screen instanceof DeckScreen d) drive(d, arg); }
             case "thai" -> { if (com.duelhub.data.Strings.thai != Boolean.parseBoolean(arg)) ClientSettings.toggleThai(); }
             case "chain" -> ClientSettings.get().chain = ClientSettings.Chain.valueOf(arg);
             case "speed" -> ClientSettings.get().speed = Float.parseFloat(arg);
@@ -76,7 +75,7 @@ final class DevDriver {
                 mc.setScreen(new DuelScreen(c, "test", "normal", 0));
             }
             case "click" -> { if (mc.screen != null) { String[] a = arg.split(" "); mc.screen.mouseClicked(Double.parseDouble(a[0]) * mc.screen.width, Double.parseDouble(a[1]) * mc.screen.height, 0); } }
-            case "pile" -> { if (mc.screen instanceof DuelScreen d) d.drive(arg); }
+            case "pile" -> { if (mc.screen instanceof DuelScreen d) drive(d, arg); }
             case "nochain" -> { // answer everything but "chain a card?": shows which of those are still asked
                 if (mc.screen instanceof DuelScreen d && d.session().snapshot() != null && d.session().snapshot().prompt() != null) {
                     var s = d.session().snapshot();
@@ -96,6 +95,27 @@ final class DevDriver {
                         rs != null, rs != null && rs.table != null, s != null && s.myPrompt(), s == null ? null : s.winner(), mc.player.getHealth(), TableClient.count());
             }
             default -> DuelHub.LOG.warn("DRIVER unknown command {}", cmd);
+        }
+    }
+
+    private static void drive(DuelScreen d, String what) {
+        switch (what) {
+            case "grave" -> d.pile = new int[]{0, com.duelhub.engine.Ocg.GRAVE};
+            case "extra" -> d.pile = new int[]{0, com.duelhub.engine.Ocg.EXTRA};
+            case "settings" -> d.showSettings = !d.showSettings;
+            case "draw" -> d.fx.drawNow();
+            case "flat" -> DuelScreen.tableView = !DuelScreen.tableView;
+            default -> d.pile = null;
+        }
+    }
+
+    private static void drive(DeckScreen d, String what) {
+        switch (what) {
+            case "sample" -> d.newSample();
+            case "menu" -> d.menuOpen = !d.menuOpen;
+            case "filters" -> d.filtersOpen = !d.filtersOpen;
+            case "pick" -> { if (!d.results.isEmpty()) { d.showPreview(d.results.get(0).code); d.add(d.results.get(0).code, false); } }
+            default -> {}
         }
     }
 

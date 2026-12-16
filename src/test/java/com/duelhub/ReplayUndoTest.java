@@ -2,7 +2,7 @@ package com.duelhub;
 
 import com.duelhub.data.BotDecks;
 import com.duelhub.data.CardDb;
-import com.duelhub.data.ScriptDir;
+import com.duelhub.data.CardScripts;
 import com.duelhub.engine.*;
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +24,7 @@ class ReplayUndoTest {
     void replaysAndUndo() throws Exception {
         CardDb db = CardDb.load(CardDbTest.dataDir());
         OcgNative.Lib lib = OcgNative.load(Files.createTempDirectory("duelhub"));
-        ScriptDir scripts = new ScriptDir(CardDbTest.dataDir().resolve("scripts"));
+        CardScripts scripts = new CardScripts();
         List<BotDecks.Deck> decks = BotDecks.build(db);
         for (int g = 0; g < 3; g++) {
             Duel.Config cfg = new Duel.Config();

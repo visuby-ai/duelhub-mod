@@ -2,7 +2,7 @@ package com.duelhub;
 
 import com.duelhub.data.BotDecks;
 import com.duelhub.data.CardDb;
-import com.duelhub.data.ScriptDir;
+import com.duelhub.data.CardScripts;
 import com.duelhub.engine.*;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,7 @@ class RemoteViewTest {
     void viewsThroughJson() throws Exception {
         CardDb db = CardDb.load(CardDbTest.dataDir());
         OcgNative.Lib lib = OcgNative.load(Files.createTempDirectory("duelhub"));
-        ScriptDir scripts = new ScriptDir(CardDbTest.dataDir().resolve("scripts"));
+        CardScripts scripts = new CardScripts();
         List<BotDecks.Deck> decks = BotDecks.build(db);
         Duel.Config cfg = new Duel.Config();
         cfg.main = new int[][]{decks.get(0).main(), decks.get(1).main()}; cfg.extra = new int[][]{decks.get(0).extra(), decks.get(1).extra()};

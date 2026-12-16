@@ -79,7 +79,7 @@ public class DuelMenuScreen extends HubScreen {
         if (minecraft.getConnection() != null) ClientNet.askList();
         int waiting = ClientNet.rooms.size();
         button(g, cx - 100, by + 136, 200, 20, Tr.t("duelhub.room.button").getString() + (waiting > 0 ? " · " + Tr.t("duelhub.room.count", waiting).getString() : ""), () -> minecraft.setScreen(new OnlineScreen()));
-        button(g, cx - 100, by + 118, 98, 15, Tr.t("duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
+        button(g, cx - 100, by + 118, 98, 15, Tr.t(d.outdated() ? "duelhub.menu.updateNew" : "duelhub.menu.update").getString(), () -> { mine = null; d.downloadAsync(); });
         button(g, cx + 2, by + 118, 98, 15, Tr.t("duelhub.tab.decks").getString(), () -> minecraft.setScreen(new DeckScreen()));
     }
 

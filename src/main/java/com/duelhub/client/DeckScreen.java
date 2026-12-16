@@ -25,15 +25,16 @@ import java.util.Map;
 public class DeckScreen extends HubScreen {
     private static String lastDeckId;
     private static final CardSearch.Query query = new CardSearch.Query();
-    private static boolean filtersOpen;
+    static boolean filtersOpen;
 
     private enum Zone { LIST, MAIN, EXTRA, SIDE }
     private record Cell(int x, int y, int w, int h, int code, Zone zone) { boolean in(double mx, double my) { return mx >= x && my >= y && mx < x + w && my < y + h; } }
 
     private DeckStore.Deck deck;
-    private boolean unsaved, dirty = true, menuOpen;
+    private boolean unsaved, dirty = true;
+    boolean menuOpen;
     private EditBox name, search;
-    private List<CardDb.Card> results = List.of();
+    List<CardDb.Card> results = List.of();
     private final List<Cell> cells = new ArrayList<>();
     private int scrollDeck, deckHeight, deckView, scrollList, listRows;
     private long typedAt;
@@ -101,7 +102,7 @@ public class DeckScreen extends HubScreen {
     private void save() { store().put(deck); lastDeckId = deck.id; unsaved = false; say("duelhub.deck.saved", GLOW); }
     private void keepWork() { if (unsaved && !(deck.main.isEmpty() && deck.extra.isEmpty())) { store().put(deck); lastDeckId = deck.id; unsaved = false; } }
 
-    private void add(int code, boolean side) {
+    void add(int code, boolean side) {
         CardDb.Card c = db().get(code);
         if (c == null) return;
         String why = DeckStore.canAdd(deck, c, db());
@@ -263,7 +264,7 @@ public class DeckScreen extends HubScreen {
 
     // ---------------------------------------------------------------- sample hand
 
-    private void newSample() {
+    void newSample() {
         if (deck.main.size() < 5) { say("duelhub.deck.sampleFew", RED); return; }
         sample = new ArrayList<>(deck.main);
         Collections.shuffle(sample, new java.security.SecureRandom());
@@ -394,6 +395,4 @@ public class DeckScreen extends HubScreen {
         super.removed();
     }
 
-    /** For the test driver: open the sample hand / add cards without a mouse. */
-    void drive(String what) { switch (what) { case "sample" -> newSample(); case "menu" -> menuOpen = !menuOpen; case "filters" -> filtersOpen = !filtersOpen; case "pick" -> { if (!results.isEmpty()) { showPreview(results.get(0).code); add(results.get(0).code, false); } } default -> {} } }
 }

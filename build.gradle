@@ -11,6 +11,13 @@ base { archivesName = mod_id }
 // Minecraft 1.21.1 runs on Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+sourceSets {
+    dev { // test tools: the driver of the test clients
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
 neoForge {
     version = project.neo_version
     parchment {
@@ -41,6 +48,12 @@ neoForge {
             programArguments.addAll('--username', 'Watcher')
             if (project.hasProperty('join')) programArguments.addAll('--quickPlayMultiplayer', project.property('join').toString())
         }
+        jarCheck { // starts the game with the finished jar from run4/mods, as a player would
+            client()
+            gameDirectory = project.file('run4')
+            loadedMods = []
+            if (project.hasProperty('quickPlay')) programArguments.addAll('--quickPlaySingleplayer', project.property('quickPlay').toString())
+        }
         configureEach {
             // -Pdriver: test clients are played from dev-commands.txt in their game folder (see DevDriver)
             if (project.hasProperty('driver')) jvmArguments.add('-Dduelhub.driver=true')
@@ -48,7 +61,7 @@ neoForge {
         }
     }
     mods {
-        "${mod_id}" { sourceSet(sourceSets.main) }
+        "${mod_id}" { sourceSet(sourceSets.main); sourceSet(sourceSets.dev) } // in the test clients only; the jar holds just main
     }
 }
 
@@ -90,4 +103,44 @@ neoForge.ideSyncTask generateModMetadata
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 // the licenses travel with the mod
-tasks.named('jar') { from('LICENSE', 'THIRD-PARTY-NOTICES.txt') }
+tasks.named('jar') {
+    from('LICENSE', 'THIRD-PARTY-NOTICES.txt')
+    if (project.hasProperty('withDev')) { archiveClassifier = 'dev'; from(sourceSets.dev.output) } // for runJarCheck only, never to be released
+}
+
+// The card scripts (Lua, AGPL-3.0-or-later) travel inside the mod: nothing that runs is downloaded by players.
+// When this changes, change DATA_VERSION in DataManager too, so scripts and card database belong together.
+def cardScriptsCommit = '87253b31f964d3c4096ce2c1092df9589b781e0b'
+def cardScriptsDir = layout.buildDirectory.dir('generated/cardscripts')
+def cardScriptsZip = layout.projectDirectory.file(".gradle/cardscripts-${cardScriptsCommit}.zip")
+def fetchCardScripts = tasks.register('fetchCardScripts') {
+    inputs.property('commit', cardScriptsCommit)
+    outputs.dir(cardScriptsDir)
+    def out = cardScriptsDir
+    def zip = cardScriptsZip.asFile
+    def url = "https://codeload.github.com/ProjectIgnis/CardScripts/zip/${cardScriptsCommit}".toString()
+    doLast {
+        if (!zip.exists()) {
+            zip.parentFile.mkdirs()
+            def part = new File(zip.path + '.part')
+            new URI(url).toURL().withInputStream { i -> part.withOutputStream { o -> o << i } }
+            if (!part.renameTo(zip)) throw new GradleException("cannot write ${zip}")
+        }
+        def root = new File(out.get().asFile, 'cardscripts')
+        if (root.exists() && !root.deleteDir()) throw new GradleException("cannot clear ${root}")
+        int n = 0
+        new java.util.zip.ZipFile(zip).withCloseable { z ->
+            z.entries().each { e ->
+                def name = e.name.substring(e.name.indexOf('/') + 1)
+                // the base files, real cards and cards not yet released (pre-errata holds one card that is still legal: Red-Eyes Darkness Metal Dragon); not Rush, skills or anime
+                if (e.directory || name.contains('..') || !(name == 'COPYING' || name ==~ /((official|pre-release|pre-errata)\/)?[^\/]+\.lua/)) return
+                def f = new File(root, name)
+                f.parentFile.mkdirs()
+                z.getInputStream(e).withStream { i -> f.withOutputStream { o -> o << i } }
+                n++
+            }
+        }
+        if (n < 10000) throw new GradleException("only ${n} card scripts found")
+    }
+}
+sourceSets.main.resources.srcDir fetchCardScripts

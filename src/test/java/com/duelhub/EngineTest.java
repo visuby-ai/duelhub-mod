@@ -2,7 +2,7 @@ package com.duelhub;
 
 import com.duelhub.data.BotDecks;
 import com.duelhub.data.CardDb;
-import com.duelhub.data.ScriptDir;
+import com.duelhub.data.CardScripts;
 import com.duelhub.engine.Duel;
 import com.duelhub.engine.Ocg;
 import com.duelhub.engine.OcgNative;
@@ -21,7 +21,7 @@ class EngineTest {
         Path data = CardDbTest.dataDir();
         CardDb db = CardDb.load(data);
         OcgNative.Lib lib = OcgNative.load(Files.createTempDirectory("duelhub"));
-        ScriptDir scripts = new ScriptDir(data.resolve("scripts"));
+        CardScripts scripts = new CardScripts();
         List<BotDecks.Deck> decks = BotDecks.build(db);
         assertTrue(decks.size() >= 5, "bot decks: " + decks.size());
         for (int g = 0; g < 6; g++) {

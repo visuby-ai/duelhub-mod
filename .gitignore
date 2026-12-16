@@ -36,6 +36,7 @@ bin/
 run/
 run2/
 run3/
+run4/
 !**/src/**/run/
 **/src/generated/**/.cache/
 repo/
